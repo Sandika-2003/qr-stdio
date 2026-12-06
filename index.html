@@ -1,0 +1,1947 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR Studio — Custom QR Code Generator</title>
+    <!-- Custom Rounded QR Logo Favicon for Browser Tab -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%230ea5e9'/%3E%3Cstop offset='100%25' stop-color='%23ec4899'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Crect x='11' y='11' width='17' height='17' rx='5' fill='none' stroke='%23ffffff' stroke-width='4.5'/%3E%3Crect x='16.5' y='16.5' width='6' height='6' rx='2' fill='%23ffffff'/%3E%3Crect x='36' y='11' width='17' height='17' rx='5' fill='none' stroke='%23ffffff' stroke-width='4.5'/%3E%3Crect x='41.5' y='16.5' width='6' height='6' rx='2' fill='%23ffffff'/%3E%3Crect x='11' y='36' width='17' height='17' rx='5' fill='none' stroke='%23ffffff' stroke-width='4.5'/%3E%3Crect x='16.5' y='41.5' width='6' height='6' rx='2' fill='%23ffffff'/%3E%3Ccircle cx='39.5' cy='39.5' r='3.5' fill='%23ffffff'/%3E%3Ccircle cx='50' cy='39.5' r='3.5' fill='%23ffffff'/%3E%3Ccircle cx='39.5' cy='50' r='3.5' fill='%23ffffff'/%3E%3Ccircle cx='50' cy='50' r='3.5' fill='%23ffffff'/%3E%3C/svg%3E">
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- qrcode-generator library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom range slider */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 9999px;
+            background: linear-gradient(90deg, #38bdf8, #f472b6);
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 9999px;
+            background: #ffffff;
+            border: 2px solid #0f172a;
+            margin-top: -6px;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.22);
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.12);
+        }
+        /* Native color picker reset */
+        input[type="color"] {
+            -webkit-appearance: none;
+            border: none;
+            padding: 0;
+            background: transparent;
+        }
+        input[type="color"]::-webkit-color-swatch-wrapper {
+            padding: 0;
+        }
+        input[type="color"]::-webkit-color-swatch {
+            border: none;
+            border-radius: 8px;
+        }
+        /* Checkerboard background for transparent preview */
+        .checkerboard-bg {
+            background-color: #f8fafc;
+            background-image:
+                linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+                linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+                linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+        }
+        /* Hide scrollbars on horizontal pill bar on small screens */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen font-sans text-slate-900 antialiased bg-gradient-to-br from-sky-100 via-white to-pink-100 relative overflow-x-hidden selection:bg-sky-200 selection:text-slate-900">
+
+    <!-- Ambient Glassmorphism Blobs -->
+    <div class="pointer-events-none fixed inset-0 overflow-hidden -z-10">
+        <div class="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-sky-300/35 blur-3xl"></div>
+        <div class="absolute top-1/3 -right-24 w-96 h-96 rounded-full bg-pink-300/35 blur-3xl"></div>
+        <div class="absolute -bottom-24 left-1/3 w-80 h-80 rounded-full bg-indigo-200/30 blur-3xl"></div>
+    </div>
+
+    <!-- Main Container -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-9">
+
+        <!-- App Header -->
+        <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-7">
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-500 to-pink-500 flex items-center justify-center text-white shadow-md shadow-pink-500/20 p-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-full h-full" viewBox="0 0 64 64">
+                        <rect x="8" y="8" width="20" height="20" rx="6" fill="none" stroke="currentColor" stroke-width="5.5"/>
+                        <rect x="14.5" y="14.5" width="7" height="7" rx="2.5" fill="currentColor"/>
+                        <rect x="36" y="8" width="20" height="20" rx="6" fill="none" stroke="currentColor" stroke-width="5.5"/>
+                        <rect x="42.5" y="14.5" width="7" height="7" rx="2.5" fill="currentColor"/>
+                        <rect x="8" y="36" width="20" height="20" rx="6" fill="none" stroke="currentColor" stroke-width="5.5"/>
+                        <rect x="14.5" y="42.5" width="7" height="7" rx="2.5" fill="currentColor"/>
+                        <circle cx="40" cy="40" r="4" fill="currentColor"/>
+                        <circle cx="52" cy="40" r="4" fill="currentColor"/>
+                        <circle cx="40" cy="52" r="4" fill="currentColor"/>
+                        <circle cx="52" cy="52" r="4" fill="currentColor"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">QR Studio</h1>
+                    <p class="text-xs sm:text-sm text-slate-600">Modern QR Code Generator &amp; Design Customizer</p>
+                </div>
+            </div>
+            <div class="inline-flex items-center gap-2 self-start sm:self-auto px-3.5 py-1.5 rounded-full bg-white/75 backdrop-blur-md border border-white/80 shadow-xs text-xs font-medium text-slate-600">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span>Live HD Canvas &amp; Vector SVG</span>
+            </div>
+        </header>
+
+        <!-- 2-Column Responsive Layout -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+
+            <!-- LEFT COLUMN: Controls (7 cols) -->
+            <div class="lg:col-span-7 space-y-6">
+
+                <!-- STEP 1: Enter Content / Link -->
+                <section class="bg-white/80 backdrop-blur-xl border border-white/90 rounded-3xl p-5 sm:p-6 shadow-lg shadow-slate-900/5">
+                    <div class="flex items-center justify-between mb-3.5">
+                        <div class="flex items-center gap-2.5">
+                            <span class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold tracking-wider uppercase">STEP 1</span>
+                            <h2 class="text-base font-bold text-slate-800">Enter Content / Link</h2>
+                        </div>
+                        <button id="clearBtn" type="button" class="text-xs font-semibold text-slate-500 hover:text-pink-600 hover:bg-pink-50 px-2.5 py-1 rounded-lg transition-colors cursor-pointer">
+                            Clear
+                        </button>
+                    </div>
+                    <textarea
+                        id="urlInput"
+                        rows="7"
+                        spellcheck="false"
+                        placeholder="Paste any website link (https://...) or type text here..."
+                        class="w-full min-h-[200px] rounded-2xl bg-white border border-slate-200 px-5 py-4 text-base sm:text-lg text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all resize-y shadow-inner"
+                    ></textarea>
+                    <div class="mt-2 flex items-center justify-between text-xs text-slate-500">
+                        <span>Updates QR code instantaneously as you type</span>
+                        <span id="charCount" class="font-medium text-slate-400">0 chars</span>
+                    </div>
+                </section>
+
+                <!-- STEP 2: Customize Design -->
+                <section class="bg-white/80 backdrop-blur-xl border border-white/90 rounded-3xl p-5 sm:p-6 shadow-lg shadow-slate-900/5">
+                    <!-- Section Header -->
+                    <div class="flex items-center gap-2.5 mb-4">
+                        <span class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold tracking-wider uppercase">STEP 2</span>
+                        <h2 class="text-base font-bold text-slate-800">Customize Design</h2>
+                    </div>
+
+                    <!-- Segmented Pill Tab Bar (5 Tabs) -->
+                    <div class="bg-slate-100/90 border border-slate-200/80 p-1.5 rounded-2xl mb-6 overflow-x-auto no-scrollbar">
+                        <div class="flex items-center gap-1 min-w-max sm:min-w-0 sm:grid sm:grid-cols-5" role="tablist">
+                            <button type="button" data-tab="pattern" class="tab-btn flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-white text-blue-600 shadow-xs transition-all cursor-pointer">
+                                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="3" y="3" width="6" height="6" rx="1"/>
+                                    <rect x="15" y="3" width="6" height="6" rx="1"/>
+                                    <rect x="3" y="15" width="6" height="6" rx="1"/>
+                                    <path d="M15 15h2v2h-2zM19 15h2v2h-2zM15 19h2v2h-2zM19 19h2v2h-2z"/>
+                                </svg>
+                                <span>Pattern</span>
+                            </button>
+                            <button type="button" data-tab="logo" class="tab-btn flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-all cursor-pointer">
+                                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="3" y="3" width="18" height="18" rx="3"/>
+                                    <circle cx="8.5" cy="8.5" r="1.5"/>
+                                    <polyline points="21 15 16 10 5 21"/>
+                                </svg>
+                                <span>Logo</span>
+                            </button>
+                            <button type="button" data-tab="colors" class="tab-btn flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-all cursor-pointer">
+                                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+                                </svg>
+                                <span>Colors</span>
+                            </button>
+                            <button type="button" data-tab="frame" class="tab-btn flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-all cursor-pointer">
+                                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M6 2v14a2 2 0 0 0 2 2h14"/>
+                                    <path d="M18 22V8a2 2 0 0 0-2-2H2"/>
+                                </svg>
+                                <span>Frame</span>
+                            </button>
+                            <button type="button" data-tab="templates" class="tab-btn flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-all cursor-pointer">
+                                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="3" y="3" width="7" height="18" rx="1.5"/>
+                                    <rect x="14" y="3" width="7" height="18" rx="1.5"/>
+                                </svg>
+                                <span>Templates</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- ==================== TAB 1: PATTERN ==================== -->
+                    <div id="panel-pattern" class="tab-panel space-y-6">
+                        <!-- Pattern 6-card grid -->
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-800 mb-3">Pattern</h3>
+                            <div class="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+                                <!-- Classic -->
+                                <button type="button" data-pattern="classic" class="pattern-card group flex flex-col items-center gap-2 cursor-pointer">
+                                    <div class="card-box w-full aspect-square rounded-2xl border-2 border-slate-200 bg-white flex items-center justify-center p-3 group-hover:border-blue-300 transition-all">
+                                        <svg class="w-full h-full text-slate-900" viewBox="0 0 36 36" fill="currentColor">
+                                            <rect x="2" y="2" width="6" height="6"/><rect x="14" y="2" width="6" height="6"/><rect x="20" y="2" width="6" height="6"/>
+                                            <rect x="2" y="8" width="6" height="6"/><rect x="8" y="8" width="6" height="6"/><rect x="26" y="8" width="6" height="6"/>
+                                            <rect x="14" y="14" width="6" height="6"/><rect x="20" y="14" width="6" height="6"/>
+                                            <rect x="2" y="20" width="6" height="6"/><rect x="8" y="20" width="6" height="6"/><rect x="14" y="20" width="6" height="6"/><rect x="26" y="20" width="6" height="6"/>
+                                            <rect x="8" y="26" width="6" height="6"/><rect x="20" y="26" width="6" height="6"/>
+                                        </svg>
+                                    </div>
+                                    <span class="text-xs font-medium text-slate-600">Classic</span>
+                                </button>
+                                <!-- Bubble -->
+                                <button type="button" data-pattern="bubble" class="pattern-card group flex flex-col items-center gap-2 cursor-pointer">
+                                    <div class="card-box w-full aspect-square rounded-2xl border-2 border-slate-200 bg-white flex items-center justify-center p-3 group-hover:border-blue-300 transition-all">
+                                        <svg class="w-full h-full text-slate-900" viewBox="0 0 36 36" fill="currentColor">
+                                            <rect x="2" y="2" width="6" height="6" rx="2.5"/><rect x="14" y="2" width="12" height="6" rx="3"/>
+                                            <rect x="2" y="8" width="12" height="6" rx="3"/><rect x="26" y="8" width="6" height="6" rx="2.5"/>
+                                            <rect x="14" y="14" width="12" height="6" rx="3"/>
+                                            <rect x="2" y="20" width="18" height="6" rx="3"/><rect x="26" y="20" width="6" height="6" rx="2.5"/>
+                                            <rect x="8" y="26" width="6" height="6" rx="2.5"/><rect x="20" y="26" width="6" height="6" rx="2.5"/>
+                                        </svg>
+                                    </div>
+                                    <span class="text-xs font-medium text-slate-600">Bubble</span>
+                                </button>
+                                <!-- Smooth -->
+                                <button type="button" data-pattern="smooth" class="pattern-card group flex flex-col items-center gap-2 cursor-pointer">
+                                    <div class="card-box w-full aspect-square rounded-2xl border-2 border-slate-200 bg-white flex items-center justify-center p-3 group-hover:border-blue-300 transition-all">
+                                        <svg class="w-full h-full text-slate-900" viewBox="0 0 36 36" fill="currentColor">
+                                            <path d="M5 2h3v6H2V5a3 3 0 0 1 3-3zm9 0h9a3 3 0 0 1 3 3v3H14V2zM2 8h12v6H5a3 3 0 0 1-3-3V8zm24 0h3a3 3 0 0 1 3 3v3h-6V8zm-12 6h12v6H14v-6zM2 20h18v6H5a3 3 0 0 1-3-3v-3zm24 0h6v3a3 3 0 0 1-3 3h-3v-6zM8 26h6v3a3 3 0 0 1-3 3H8v-6zm12 0h6v3a3 3 0 0 1-3 3h-3v-6z"/>
+                                        </svg>
+                                    </div>
+                                    <span class="text-xs font-medium text-slate-600">Smooth</span>
+                                </button>
+                                <!-- Sharp -->
+                                <button type="button" data-pattern="sharp" class="pattern-card group flex flex-col items-center gap-2 cursor-pointer">
+                                    <div class="card-box w-full aspect-square rounded-2xl border-2 border-slate-200 bg-white flex items-center justify-center p-3 group-hover:border-blue-300 transition-all">
+                                        <svg class="w-full h-full text-slate-900" viewBox="0 0 36 36" fill="currentColor">
+                                            <polygon points="4,2 6,2 8,4 8,6 6,8 4,8 2,6 2,4"/>
+                                            <polygon points="16,2 24,2 26,4 26,6 24,8 16,8 14,6 14,4"/>
+                                            <polygon points="4,8 12,8 14,10 14,12 12,14 4,14 2,12 2,10"/>
+                                            <polygon points="28,8 30,8 32,10 32,12 30,14 28,14 26,12 26,10"/>
+                                            <polygon points="16,14 24,14 26,16 26,18 24,20 16,20 14,18 14,16"/>
+                                            <polygon points="4,20 18,20 20,22 20,24 18,26 4,26 2,24 2,22"/>
+                                            <polygon points="28,20 30,20 32,22 32,24 30,26 28,26 26,24 26,22"/>
+                                            <polygon points="10,26 12,26 14,28 14,30 12,32 10,32 8,30 8,28"/>
+                                            <polygon points="22,26 24,26 26,28 26,30 24,32 22,32 20,30 20,28"/>
+                                        </svg>
+                                    </div>
+                                    <span class="text-xs font-medium text-slate-600">Sharp</span>
+                                </button>
+                                <!-- Elegant -->
+                                <button type="button" data-pattern="elegant" class="pattern-card group flex flex-col items-center gap-2 cursor-pointer">
+                                    <div class="card-box w-full aspect-square rounded-2xl border-2 border-slate-200 bg-white flex items-center justify-center p-3 group-hover:border-blue-300 transition-all">
+                                        <svg class="w-full h-full text-slate-900" viewBox="0 0 36 36" fill="currentColor">
+                                            <path d="M2 2h3a3 3 0 0 1 3 3v3H5a3 3 0 0 1-3-3V2zm12 0h9a3 3 0 0 1 3 3v3h-9a3 3 0 0 1-3-3V2zM2 8h9a3 3 0 0 1 3 3v3H5a3 3 0 0 1-3-3V8zm24 0h3a3 3 0 0 1 3 3v3h-3a3 3 0 0 1-3-3V8zm-12 6h9a3 3 0 0 1 3 3v3h-9a3 3 0 0 1-3-3v-3zM2 20h15a3 3 0 0 1 3 3v3H5a3 3 0 0 1-3-3v-3zm24 0h3a3 3 0 0 1 3 3v3h-3a3 3 0 0 1-3-3v-3zM8 26h3a3 3 0 0 1 3 3v3h-3a3 3 0 0 1-3-3v-3zm12 0h3a3 3 0 0 1 3 3v3h-3a3 3 0 0 1-3-3v-3z"/>
+                                        </svg>
+                                    </div>
+                                    <span class="text-xs font-medium text-slate-600">Elegant</span>
+                                </button>
+                                <!-- Dots (Default) -->
+                                <button type="button" data-pattern="dots" class="pattern-card group flex flex-col items-center gap-2 cursor-pointer">
+                                    <div class="card-box w-full aspect-square rounded-2xl border-2 border-blue-500 ring-2 ring-blue-500/20 bg-white flex items-center justify-center p-3 transition-all">
+                                        <svg class="w-full h-full text-slate-900" viewBox="0 0 36 36" fill="currentColor">
+                                            <circle cx="5" cy="5" r="2.7"/><circle cx="17" cy="5" r="2.7"/><circle cx="23" cy="5" r="2.7"/>
+                                            <circle cx="5" cy="11" r="2.7"/><circle cx="11" cy="11" r="2.7"/><circle cx="29" cy="11" r="2.7"/>
+                                            <circle cx="17" cy="17" r="2.7"/><circle cx="23" cy="17" r="2.7"/>
+                                            <circle cx="5" cy="23" r="2.7"/><circle cx="11" cy="23" r="2.7"/><circle cx="17" cy="23" r="2.7"/><circle cx="29" cy="23" r="2.7"/>
+                                            <circle cx="11" cy="29" r="2.7"/><circle cx="23" cy="29" r="2.7"/>
+                                        </svg>
+                                    </div>
+                                    <span class="text-xs font-semibold text-blue-600">Dots</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Eyes 6-card grid -->
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-800 mb-3">Eyes</h3>
+                            <div class="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+                                <!-- Classic -->
+                                <button type="button" data-eyes="classic" class="eye-card group flex flex-col items-center gap-2 cursor-pointer">
+                                    <div class="card-box w-full aspect-square rounded-2xl border-2 border-slate-200 bg-white flex items-center justify-center p-3.5 group-hover:border-blue-300 transition-all">
+                                        <svg class="w-full h-full text-slate-900" viewBox="0 0 36 36" fill="none">
+                                            <rect x="4" y="4" width="28" height="28" stroke="currentColor" stroke-width="4.5"/>
+                                            <rect x="12" y="12" width="12" height="12" fill="currentColor"/>
+                                        </svg>
+                                    </div>
+                                    <span class="text-xs font-medium text-slate-600">Classic</span>
+                                </button>
+                                <!-- Circle -->
+                                <button type="button" data-eyes="circle" class="eye-card group flex flex-col items-center gap-2 cursor-pointer">
+                                    <div class="card-box w-full aspect-square rounded-2xl border-2 border-slate-200 bg-white flex items-center justify-center p-3.5 group-hover:border-blue-300 transition-all">
+                                        <svg class="w-full h-full text-slate-900" viewBox="0 0 36 36" fill="none">
+                                            <circle cx="18" cy="18" r="14" stroke="currentColor" stroke-width="4.5"/>
+                                            <circle cx="18" cy="18" r="6" fill="currentColor"/>
+                                        </svg>
+                                    </div>
+                                    <span class="text-xs font-medium text-slate-600">Circle</span>
+                                </button>
+                                <!-- Bubble (Default) -->
+                                <button type="button" data-eyes="bubble" class="eye-card group flex flex-col items-center gap-2 cursor-pointer">
+                                    <div class="card-box w-full aspect-square rounded-2xl border-2 border-blue-500 ring-2 ring-blue-500/20 bg-white flex items-center justify-center p-3.5 transition-all">
+                                        <svg class="w-full h-full text-slate-900" viewBox="0 0 36 36" fill="none">
+                                            <rect x="4" y="4" width="28" height="28" rx="9" stroke="currentColor" stroke-width="4.5"/>
+                                            <rect x="12" y="12" width="12" height="12" rx="4" fill="currentColor"/>
+                                        </svg>
+                                    </div>
+                                    <span class="text-xs font-semibold text-blue-600">Bubble</span>
+                                </button>
+                                <!-- Smooth -->
+                                <button type="button" data-eyes="smooth" class="eye-card group flex flex-col items-center gap-2 cursor-pointer">
+                                    <div class="card-box w-full aspect-square rounded-2xl border-2 border-slate-200 bg-white flex items-center justify-center p-3.5 group-hover:border-blue-300 transition-all">
+                                        <svg class="w-full h-full text-slate-900" viewBox="0 0 36 36" fill="none">
+                                            <rect x="4" y="4" width="28" height="28" rx="4" stroke="currentColor" stroke-width="4.5"/>
+                                            <rect x="12" y="12" width="12" height="12" rx="2" fill="currentColor"/>
+                                        </svg>
+                                    </div>
+                                    <span class="text-xs font-medium text-slate-600">Smooth</span>
+                                </button>
+                                <!-- Elegant -->
+                                <button type="button" data-eyes="elegant" class="eye-card group flex flex-col items-center gap-2 cursor-pointer">
+                                    <div class="card-box w-full aspect-square rounded-2xl border-2 border-slate-200 bg-white flex items-center justify-center p-3.5 group-hover:border-blue-300 transition-all">
+                                        <svg class="w-full h-full text-slate-900" viewBox="0 0 36 36" fill="none">
+                                            <path d="M4 13 A9 9 0 0 1 13 4 H32 V23 A9 9 0 0 1 23 32 H4 Z" stroke="currentColor" stroke-width="4.5" stroke-linejoin="round"/>
+                                            <path d="M12 16 A4 4 0 0 1 16 12 H24 V20 A4 4 0 0 1 20 24 H12 Z" fill="currentColor"/>
+                                        </svg>
+                                    </div>
+                                    <span class="text-xs font-medium text-slate-600">Elegant</span>
+                                </button>
+                                <!-- Dotted -->
+                                <button type="button" data-eyes="dotted" class="eye-card group flex flex-col items-center gap-2 cursor-pointer">
+                                    <div class="card-box w-full aspect-square rounded-2xl border-2 border-slate-200 bg-white flex items-center justify-center p-3.5 group-hover:border-blue-300 transition-all">
+                                        <svg class="w-full h-full text-slate-900" viewBox="0 0 36 36" fill="currentColor">
+                                            <circle cx="5" cy="5" r="2.4"/><circle cx="11.5" cy="5" r="2.4"/><circle cx="18" cy="5" r="2.4"/><circle cx="24.5" cy="5" r="2.4"/><circle cx="31" cy="5" r="2.4"/>
+                                            <circle cx="5" cy="31" r="2.4"/><circle cx="11.5" cy="31" r="2.4"/><circle cx="18" cy="31" r="2.4"/><circle cx="24.5" cy="31" r="2.4"/><circle cx="31" cy="31" r="2.4"/>
+                                            <circle cx="5" cy="11.5" r="2.4"/><circle cx="5" cy="18" r="2.4"/><circle cx="5" cy="24.5" r="2.4"/>
+                                            <circle cx="31" cy="11.5" r="2.4"/><circle cx="31" cy="18" r="2.4"/><circle cx="31" cy="24.5" r="2.4"/>
+                                            <rect x="12" y="12" width="12" height="12" rx="1.5"/>
+                                        </svg>
+                                    </div>
+                                    <span class="text-xs font-medium text-slate-600">Dotted</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ==================== TAB 2: LOGO ==================== -->
+                    <div id="panel-logo" class="tab-panel hidden space-y-5">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h3 class="text-sm font-bold text-slate-800">Center Logo <span class="font-normal text-slate-500">(Optional)</span></h3>
+                                <p class="text-xs text-slate-500 mt-0.5">Upload a brand icon or leave empty for a clean QR code.</p>
+                            </div>
+                            <span id="logoStatusBadge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-500">No Logo</span>
+                        </div>
+
+                        <!-- Drop Zone -->
+                        <div id="dropZone" class="group border-2 border-dashed border-slate-300 hover:border-blue-400 bg-white/70 hover:bg-sky-50/40 rounded-2xl p-6 text-center transition-all cursor-pointer">
+                            <input id="logoFileInput" type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" class="hidden">
+                            <div class="flex flex-col items-center gap-2">
+                                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-100 to-pink-100 text-slate-700 flex items-center justify-center group-hover:scale-105 transition-transform">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                        <polyline points="17 8 12 3 7 8"/>
+                                        <line x1="12" y1="3" x2="12" y2="15"/>
+                                    </svg>
+                                </div>
+                                <p class="text-sm font-semibold text-slate-700">Click to upload or drag &amp; drop logo</p>
+                                <p class="text-xs text-slate-500">PNG, JPG, SVG, or WebP &bull; Auto High Error Correction (Level H)</p>
+                            </div>
+                        </div>
+
+                        <!-- Active Logo Controls -->
+                        <div id="logoControls" class="hidden space-y-4">
+                            <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-white border border-slate-200">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <img id="logoThumb" src="" alt="Uploaded logo" class="w-12 h-12 rounded-xl object-contain bg-slate-50 border border-slate-200 p-1 shrink-0">
+                                    <div class="min-w-0">
+                                        <p id="logoFileName" class="text-xs font-semibold text-slate-800 truncate">logo.png</p>
+                                        <p class="text-[11px] text-emerald-600 font-medium">Error Correction: High (H)</p>
+                                    </div>
+                                </div>
+                                <button id="removeLogoBtn" type="button" class="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold transition-colors cursor-pointer">
+                                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                        <polyline points="3 6 5 6 21 6"/>
+                                        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+                                    </svg>
+                                    <span>Remove Logo</span>
+                                </button>
+                            </div>
+
+                            <!-- Size Slider -->
+                            <div class="bg-white/80 rounded-2xl p-4 border border-slate-200/80">
+                                <div class="flex items-center justify-between mb-2">
+                                    <label for="logoSizeSlider" class="text-xs font-semibold text-slate-700">Logo Size</label>
+                                    <span id="logoSizeValue" class="text-xs font-bold text-blue-600">22%</span>
+                                </div>
+                                <input id="logoSizeSlider" type="range" min="15" max="32" value="22" class="w-full">
+                            </div>
+
+                            <!-- Shape & White Padding -->
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div class="bg-white/80 rounded-2xl p-4 border border-slate-200/80">
+                                    <span class="block text-xs font-semibold text-slate-700 mb-2">Logo Shape</span>
+                                    <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl">
+                                        <button type="button" data-logo-shape="rounded" class="logo-shape-btn py-1.5 px-2 rounded-lg text-xs font-semibold bg-white text-blue-600 shadow-xs cursor-pointer">Rounded</button>
+                                        <button type="button" data-logo-shape="circle" class="logo-shape-btn py-1.5 px-2 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 cursor-pointer">Circle</button>
+                                        <button type="button" data-logo-shape="original" class="logo-shape-btn py-1.5 px-2 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 cursor-pointer">Original</button>
+                                    </div>
+                                </div>
+                                <div class="bg-white/80 rounded-2xl p-4 border border-slate-200/80 flex items-center justify-between">
+                                    <div>
+                                        <span class="block text-xs font-semibold text-slate-700">White Background Padding</span>
+                                        <span class="text-[11px] text-slate-500">Clears dots behind logo</span>
+                                    </div>
+                                    <label class="relative inline-flex items-center cursor-pointer">
+                                        <input id="logoPaddingToggle" type="checkbox" checked class="sr-only peer">
+                                        <div class="w-10 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ==================== TAB 3: COLORS ==================== -->
+                    <div id="panel-colors" class="tab-panel hidden space-y-6">
+
+                        <!-- QR Color Section -->
+                        <div class="space-y-3.5">
+                            <h3 class="text-sm font-bold text-slate-800">QR color</h3>
+                            <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200/80">
+                                <button type="button" data-color-mode="solid" class="color-mode-btn px-4 py-1.5 rounded-lg text-xs font-semibold bg-white text-blue-600 shadow-xs transition-all cursor-pointer">Solid Color</button>
+                                <button type="button" data-color-mode="gradient" class="color-mode-btn px-4 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all cursor-pointer">Gradient</button>
+                            </div>
+
+                            <!-- Solid Color Controls -->
+                            <div id="solidColorControls" class="flex flex-wrap items-center gap-2.5 pt-1">
+                                <button type="button" data-swatch="#000000" class="fg-swatch w-9 h-9 rounded-xl bg-[#000000] ring-2 ring-offset-2 ring-blue-500 transition-transform hover:scale-105 cursor-pointer" title="Black"></button>
+                                <button type="button" data-swatch="#334155" class="fg-swatch w-9 h-9 rounded-xl bg-[#334155] border border-slate-200 transition-transform hover:scale-105 cursor-pointer" title="Slate"></button>
+                                <button type="button" data-swatch="#2563EB" class="fg-swatch w-9 h-9 rounded-xl bg-[#2563EB] border border-slate-200 transition-transform hover:scale-105 cursor-pointer" title="Blue"></button>
+                                <button type="button" data-swatch="#4F46E5" class="fg-swatch w-9 h-9 rounded-xl bg-[#4F46E5] border border-slate-200 transition-transform hover:scale-105 cursor-pointer" title="Indigo"></button>
+                                <button type="button" data-swatch="#9333EA" class="fg-swatch w-9 h-9 rounded-xl bg-[#9333EA] border border-slate-200 transition-transform hover:scale-105 cursor-pointer" title="Purple"></button>
+                                <button type="button" data-swatch="#EF4444" class="fg-swatch w-9 h-9 rounded-xl bg-[#EF4444] border border-slate-200 transition-transform hover:scale-105 cursor-pointer" title="Red"></button>
+                                <button type="button" data-swatch="#16A34A" class="fg-swatch w-9 h-9 rounded-xl bg-[#16A34A] border border-slate-200 transition-transform hover:scale-105 cursor-pointer" title="Green"></button>
+                                <button type="button" data-swatch="#EA580C" class="fg-swatch w-9 h-9 rounded-xl bg-[#EA580C] border border-slate-200 transition-transform hover:scale-105 cursor-pointer" title="Orange"></button>
+
+                                <!-- Picker + Hex Input -->
+                                <div class="inline-flex items-center bg-white border border-slate-200 rounded-xl p-1 pr-2.5 gap-2">
+                                    <input id="fgColorPicker" type="color" value="#000000" class="w-7 h-7 rounded-lg cursor-pointer">
+                                    <input id="fgHexInput" type="text" value="#000000" maxlength="7" class="w-20 text-xs font-mono font-semibold text-slate-700 uppercase focus:outline-none">
+                                </div>
+                            </div>
+
+                            <!-- Gradient Controls -->
+                            <div id="gradientColorControls" class="hidden space-y-4 pt-1">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div class="bg-white/80 rounded-2xl p-3 border border-slate-200/80">
+                                        <span class="block text-[11px] font-semibold text-slate-500 mb-1.5">Start Color</span>
+                                        <div class="flex items-center gap-2">
+                                            <input id="gradStartPicker" type="color" value="#0284c7" class="w-8 h-8 rounded-lg cursor-pointer border border-slate-200">
+                                            <input id="gradStartHex" type="text" value="#0284C7" maxlength="7" class="w-20 text-xs font-mono font-semibold text-slate-700 uppercase focus:outline-none">
+                                        </div>
+                                    </div>
+                                    <div class="bg-white/80 rounded-2xl p-3 border border-slate-200/80">
+                                        <span class="block text-[11px] font-semibold text-slate-500 mb-1.5">End Color</span>
+                                        <div class="flex items-center gap-2">
+                                            <input id="gradEndPicker" type="color" value="#db2777" class="w-8 h-8 rounded-lg cursor-pointer border border-slate-200">
+                                            <input id="gradEndHex" type="text" value="#DB2777" maxlength="7" class="w-20 text-xs font-mono font-semibold text-slate-700 uppercase focus:outline-none">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div class="bg-white/80 rounded-2xl p-3 border border-slate-200/80">
+                                        <span class="block text-[11px] font-semibold text-slate-500 mb-1.5">Gradient Type</span>
+                                        <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl">
+                                            <button type="button" data-grad-type="linear" class="grad-type-btn py-1 rounded-lg text-xs font-semibold bg-white text-blue-600 shadow-xs cursor-pointer">Linear</button>
+                                            <button type="button" data-grad-type="radial" class="grad-type-btn py-1 rounded-lg text-xs font-medium text-slate-600 cursor-pointer">Radial</button>
+                                        </div>
+                                    </div>
+                                    <div id="gradAngleWrap" class="bg-white/80 rounded-2xl p-3 border border-slate-200/80">
+                                        <div class="flex items-center justify-between mb-1.5">
+                                            <span class="text-[11px] font-semibold text-slate-500">Angle</span>
+                                            <span id="gradAngleVal" class="text-xs font-bold text-blue-600">135°</span>
+                                        </div>
+                                        <input id="gradAngleSlider" type="range" min="0" max="360" value="135" class="w-full">
+                                    </div>
+                                </div>
+
+                                <!-- Quick Gradient Presets -->
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="text-xs font-medium text-slate-500 mr-1">Presets:</span>
+                                    <button type="button" data-gp="#0284c7,#db2777" class="grad-preset w-7 h-7 rounded-full bg-gradient-to-br from-sky-600 to-pink-600 border border-white shadow-xs hover:scale-110 transition-transform cursor-pointer" title="Sky Pink"></button>
+                                    <button type="button" data-gp="#2563eb,#06b6d4" class="grad-preset w-7 h-7 rounded-full bg-gradient-to-br from-blue-600 to-cyan-500 border border-white shadow-xs hover:scale-110 transition-transform cursor-pointer" title="Ocean"></button>
+                                    <button type="button" data-gp="#7c3aed,#ec4899" class="grad-preset w-7 h-7 rounded-full bg-gradient-to-br from-violet-600 to-pink-500 border border-white shadow-xs hover:scale-110 transition-transform cursor-pointer" title="Berry"></button>
+                                    <button type="button" data-gp="#059669,#0284c7" class="grad-preset w-7 h-7 rounded-full bg-gradient-to-br from-emerald-600 to-sky-600 border border-white shadow-xs hover:scale-110 transition-transform cursor-pointer" title="Aurora"></button>
+                                    <button type="button" data-gp="#ea580c,#e11d48" class="grad-preset w-7 h-7 rounded-full bg-gradient-to-br from-orange-600 to-rose-600 border border-white shadow-xs hover:scale-110 transition-transform cursor-pointer" title="Sunset"></button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <hr class="border-slate-200/80">
+
+                        <!-- Eyes Color Section -->
+                        <div class="space-y-3.5">
+                            <h3 class="text-sm font-bold text-slate-800">Eyes</h3>
+                            <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200/80">
+                                <button type="button" data-eye-color-mode="same" class="eye-color-mode-btn px-4 py-1.5 rounded-lg text-xs font-semibold bg-white text-blue-600 shadow-xs transition-all cursor-pointer">Same as pattern</button>
+                                <button type="button" data-eye-color-mode="custom" class="eye-color-mode-btn px-4 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all cursor-pointer">Custom</button>
+                            </div>
+
+                            <div id="customEyeColorControls" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                                <div class="bg-white/80 rounded-2xl p-3 border border-slate-200/80">
+                                    <span class="block text-[11px] font-semibold text-slate-500 mb-1.5">Eye Outer Frame</span>
+                                    <div class="flex items-center gap-2">
+                                        <input id="eyeOuterPicker" type="color" value="#000000" class="w-8 h-8 rounded-lg cursor-pointer border border-slate-200">
+                                        <input id="eyeOuterHex" type="text" value="#000000" maxlength="7" class="w-20 text-xs font-mono font-semibold text-slate-700 uppercase focus:outline-none">
+                                    </div>
+                                </div>
+                                <div class="bg-white/80 rounded-2xl p-3 border border-slate-200/80">
+                                    <span class="block text-[11px] font-semibold text-slate-500 mb-1.5">Eye Inner Dot</span>
+                                    <div class="flex items-center gap-2">
+                                        <input id="eyeInnerPicker" type="color" value="#2563eb" class="w-8 h-8 rounded-lg cursor-pointer border border-slate-200">
+                                        <input id="eyeInnerHex" type="text" value="#2563EB" maxlength="7" class="w-20 text-xs font-mono font-semibold text-slate-700 uppercase focus:outline-none">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <hr class="border-slate-200/80">
+
+                        <!-- Background Section -->
+                        <div class="space-y-3.5">
+                            <h3 class="text-sm font-bold text-slate-800">Background</h3>
+                            <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200/80">
+                                <button type="button" data-bg-mode="solid" class="bg-mode-btn px-4 py-1.5 rounded-lg text-xs font-semibold bg-white text-blue-600 shadow-xs transition-all cursor-pointer">Solid Color</button>
+                                <button type="button" data-bg-mode="transparent" class="bg-mode-btn px-4 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all cursor-pointer">Transparent</button>
+                            </div>
+
+                            <div id="solidBgControls" class="flex flex-wrap items-center gap-2.5 pt-1">
+                                <div class="inline-flex items-center bg-white border border-slate-200 rounded-xl p-1 pr-2.5 gap-2">
+                                    <input id="bgColorPicker" type="color" value="#ffffff" class="w-7 h-7 rounded-lg cursor-pointer border border-slate-200">
+                                    <input id="bgHexInput" type="text" value="#FFFFFF" maxlength="7" class="w-20 text-xs font-mono font-semibold text-slate-700 uppercase focus:outline-none">
+                                </div>
+                                <button type="button" data-bg-swatch="#ffffff" class="bg-swatch w-8 h-8 rounded-xl bg-white border border-slate-300 hover:scale-105 transition-transform cursor-pointer" title="White"></button>
+                                <button type="button" data-bg-swatch="#f0f9ff" class="bg-swatch w-8 h-8 rounded-xl bg-[#f0f9ff] border border-slate-300 hover:scale-105 transition-transform cursor-pointer" title="Soft Sky"></button>
+                                <button type="button" data-bg-swatch="#fdf2f8" class="bg-swatch w-8 h-8 rounded-xl bg-[#fdf2f8] border border-slate-300 hover:scale-105 transition-transform cursor-pointer" title="Soft Pink"></button>
+                                <button type="button" data-bg-swatch="#fefce8" class="bg-swatch w-8 h-8 rounded-xl bg-[#fefce8] border border-slate-300 hover:scale-105 transition-transform cursor-pointer" title="Warm Cream"></button>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- ==================== TAB 4: FRAME ==================== -->
+                    <div id="panel-frame" class="tab-panel hidden space-y-5">
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-800 mb-3">Frame Style</h3>
+                            <div class="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+                                <button type="button" data-frame="none" class="frame-card group flex flex-col items-center gap-2 cursor-pointer">
+                                    <div class="card-box w-full aspect-square rounded-2xl border-2 border-blue-500 ring-2 ring-blue-500/20 bg-white flex items-center justify-center p-3 transition-all">
+                                        <svg class="w-7 h-7 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/>
+                                        </svg>
+                                    </div>
+                                    <span class="text-xs font-semibold text-blue-600">None</span>
+                                </button>
+                                <button type="button" data-frame="border" class="frame-card group flex flex-col items-center gap-2 cursor-pointer">
+                                    <div class="card-box w-full aspect-square rounded-2xl border-2 border-slate-200 bg-white flex items-center justify-center p-2.5 group-hover:border-blue-300 transition-all">
+                                        <div class="w-full h-full rounded-lg border-[3px] border-slate-800 flex items-center justify-center">
+                                            <div class="w-4 h-4 bg-slate-300 rounded-xs"></div>
+                                        </div>
+                                    </div>
+                                    <span class="text-xs font-medium text-slate-600">Simple Border</span>
+                                </button>
+                                <button type="button" data-frame="bottom" class="frame-card group flex flex-col items-center gap-2 cursor-pointer">
+                                    <div class="card-box w-full aspect-square rounded-2xl border-2 border-slate-200 bg-white flex flex-col items-center justify-between p-2 group-hover:border-blue-300 transition-all">
+                                        <div class="w-7 h-7 bg-slate-200 rounded-sm mt-1"></div>
+                                        <div class="w-full h-3.5 bg-slate-800 rounded-md"></div>
+                                    </div>
+                                    <span class="text-xs font-medium text-slate-600">Bottom Label</span>
+                                </button>
+                                <button type="button" data-frame="top" class="frame-card group flex flex-col items-center gap-2 cursor-pointer">
+                                    <div class="card-box w-full aspect-square rounded-2xl border-2 border-slate-200 bg-white flex flex-col items-center justify-between p-2 group-hover:border-blue-300 transition-all">
+                                        <div class="w-full h-3.5 bg-slate-800 rounded-md"></div>
+                                        <div class="w-7 h-7 bg-slate-200 rounded-sm mb-1"></div>
+                                    </div>
+                                    <span class="text-xs font-medium text-slate-600">Top Label</span>
+                                </button>
+                                <button type="button" data-frame="badge" class="frame-card group flex flex-col items-center gap-2 cursor-pointer">
+                                    <div class="card-box w-full aspect-square rounded-2xl border-2 border-slate-200 bg-white flex items-center justify-center p-2 group-hover:border-blue-300 transition-all">
+                                        <div class="w-full h-full bg-slate-800 rounded-lg p-1.5 flex flex-col items-center justify-between">
+                                            <div class="w-full flex-1 bg-white rounded-sm"></div>
+                                            <div class="w-6 h-1 bg-white/80 rounded-full mt-1"></div>
+                                        </div>
+                                    </div>
+                                    <span class="text-xs font-medium text-slate-600">Card Badge</span>
+                                </button>
+                                <button type="button" data-frame="pill" class="frame-card group flex flex-col items-center gap-2 cursor-pointer">
+                                    <div class="card-box w-full aspect-square rounded-2xl border-2 border-slate-200 bg-white flex flex-col items-center justify-between p-2 group-hover:border-blue-300 transition-all">
+                                        <div class="w-7 h-7 bg-slate-200 rounded-sm mt-1"></div>
+                                        <div class="w-9 h-3 bg-slate-800 rounded-full"></div>
+                                    </div>
+                                    <span class="text-xs font-medium text-slate-600">Rounded Pill</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Frame Customization Options -->
+                        <div id="frameOptions" class="hidden space-y-4 pt-2 border-t border-slate-200/80">
+                            <div id="frameTextWrap">
+                                <label for="frameTextInput" class="block text-xs font-semibold text-slate-700 mb-1.5">Frame Text</label>
+                                <input id="frameTextInput" type="text" value="SCAN ME" maxlength="24" placeholder="SCAN ME" class="w-full rounded-xl bg-white border border-slate-200 px-3.5 py-2.5 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div class="bg-white/80 rounded-2xl p-3 border border-slate-200/80">
+                                    <span class="block text-[11px] font-semibold text-slate-500 mb-1.5">Frame Color</span>
+                                    <div class="flex items-center gap-2">
+                                        <input id="frameColorPicker" type="color" value="#0f172a" class="w-8 h-8 rounded-lg cursor-pointer border border-slate-200">
+                                        <input id="frameColorHex" type="text" value="#0F172A" maxlength="7" class="w-20 text-xs font-mono font-semibold text-slate-700 uppercase focus:outline-none">
+                                    </div>
+                                </div>
+                                <div id="frameTextColorWrap" class="bg-white/80 rounded-2xl p-3 border border-slate-200/80">
+                                    <span class="block text-[11px] font-semibold text-slate-500 mb-1.5">Text Color</span>
+                                    <div class="flex items-center gap-2">
+                                        <input id="frameTextColorPicker" type="color" value="#ffffff" class="w-8 h-8 rounded-lg cursor-pointer border border-slate-200">
+                                        <input id="frameTextColorHex" type="text" value="#FFFFFF" maxlength="7" class="w-20 text-xs font-mono font-semibold text-slate-700 uppercase focus:outline-none">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ==================== TAB 5: TEMPLATES ==================== -->
+                    <div id="panel-templates" class="tab-panel hidden space-y-4">
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-800">Ready-Made Templates</h3>
+                            <p class="text-xs text-slate-500 mt-0.5">Click any preset to instantly apply coordinated Pattern, Eyes, Colors &amp; Frame.</p>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                            <button type="button" data-template="modern-dots" class="template-btn group p-3 rounded-2xl bg-white border border-slate-200 hover:border-blue-400 hover:shadow-md transition-all text-left cursor-pointer">
+                                <div class="w-full h-14 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center mb-2">
+                                    <div class="w-8 h-8 rounded-lg bg-black"></div>
+                                </div>
+                                <p class="text-xs font-bold text-slate-800">Modern Dots</p>
+                                <p class="text-[11px] text-slate-500">Dots &bull; Bubble</p>
+                            </button>
+                            <button type="button" data-template="classic-black" class="template-btn group p-3 rounded-2xl bg-white border border-slate-200 hover:border-blue-400 hover:shadow-md transition-all text-left cursor-pointer">
+                                <div class="w-full h-14 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center mb-2">
+                                    <div class="w-8 h-8 bg-slate-900"></div>
+                                </div>
+                                <p class="text-xs font-bold text-slate-800">Classic Black</p>
+                                <p class="text-[11px] text-slate-500">Classic &bull; Sharp</p>
+                            </button>
+                            <button type="button" data-template="ocean-gradient" class="template-btn group p-3 rounded-2xl bg-white border border-slate-200 hover:border-blue-400 hover:shadow-md transition-all text-left cursor-pointer">
+                                <div class="w-full h-14 rounded-xl bg-gradient-to-br from-blue-600 to-cyan-400 flex items-center justify-center mb-2">
+                                    <div class="w-7 h-7 rounded-full border-2 border-white"></div>
+                                </div>
+                                <p class="text-xs font-bold text-slate-800">Ocean Gradient</p>
+                                <p class="text-[11px] text-slate-500">Smooth &bull; Circle</p>
+                            </button>
+                            <button type="button" data-template="sunset-pink-blue" class="template-btn group p-3 rounded-2xl bg-white border border-slate-200 hover:border-blue-400 hover:shadow-md transition-all text-left cursor-pointer">
+                                <div class="w-full h-14 rounded-xl bg-gradient-to-br from-sky-500 to-pink-500 flex items-center justify-center mb-2">
+                                    <div class="w-7 h-7 rounded-xl bg-white/30 border-2 border-white"></div>
+                                </div>
+                                <p class="text-xs font-bold text-slate-800">Sunset Pink-Blue</p>
+                                <p class="text-[11px] text-slate-500">Bubble &bull; Pill</p>
+                            </button>
+                            <button type="button" data-template="royal-purple" class="template-btn group p-3 rounded-2xl bg-white border border-slate-200 hover:border-blue-400 hover:shadow-md transition-all text-left cursor-pointer">
+                                <div class="w-full h-14 rounded-xl bg-gradient-to-br from-purple-700 to-indigo-500 flex items-center justify-center mb-2">
+                                    <div class="w-7 h-7 rounded-tr-xl rounded-bl-xl border-2 border-white"></div>
+                                </div>
+                                <p class="text-xs font-bold text-slate-800">Royal Purple</p>
+                                <p class="text-[11px] text-slate-500">Elegant &bull; Custom</p>
+                            </button>
+                            <button type="button" data-template="emerald-minimal" class="template-btn group p-3 rounded-2xl bg-white border border-slate-200 hover:border-blue-400 hover:shadow-md transition-all text-left cursor-pointer">
+                                <div class="w-full h-14 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center mb-2">
+                                    <div class="w-7 h-7 rounded-lg bg-emerald-600"></div>
+                                </div>
+                                <p class="text-xs font-bold text-slate-800">Emerald Minimal</p>
+                                <p class="text-[11px] text-slate-500">Dots &bull; Border</p>
+                            </button>
+                            <button type="button" data-template="transparent-dark" class="template-btn group p-3 rounded-2xl bg-white border border-slate-200 hover:border-blue-400 hover:shadow-md transition-all text-left cursor-pointer">
+                                <div class="w-full h-14 rounded-xl checkerboard-bg border border-slate-200 flex items-center justify-center mb-2">
+                                    <div class="w-7 h-7 rounded-md bg-slate-900"></div>
+                                </div>
+                                <p class="text-xs font-bold text-slate-800">Transparent Dark</p>
+                                <p class="text-[11px] text-slate-500">No Background</p>
+                            </button>
+                            <button type="button" data-template="scan-badge" class="template-btn group p-3 rounded-2xl bg-white border border-slate-200 hover:border-blue-400 hover:shadow-md transition-all text-left cursor-pointer">
+                                <div class="w-full h-14 rounded-xl bg-slate-900 flex flex-col items-center justify-center gap-1 mb-2 p-1.5">
+                                    <div class="w-6 h-6 bg-white rounded-sm"></div>
+                                    <div class="w-8 h-1 bg-sky-400 rounded-full"></div>
+                                </div>
+                                <p class="text-xs font-bold text-slate-800">Scan Badge</p>
+                                <p class="text-[11px] text-slate-500">Card Badge</p>
+                            </button>
+                        </div>
+                    </div>
+
+                </section>
+            </div>
+
+            <!-- RIGHT COLUMN: Sticky Live Preview & Downloads (5 cols) -->
+            <div class="lg:col-span-5 lg:sticky lg:top-8">
+                <section class="bg-white/80 backdrop-blur-xl border border-white/90 rounded-3xl p-6 sm:p-7 shadow-xl shadow-slate-900/5 flex flex-col items-center">
+
+                    <div class="w-full flex items-center justify-between mb-4">
+                        <span class="text-sm font-bold text-slate-800">Live Preview</span>
+                        <span id="ecBadge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-sky-50 text-sky-700 border border-sky-100">
+                            EC Level: M
+                        </span>
+                    </div>
+
+                    <!-- Preview Container -->
+                    <div id="previewStage" class="w-full max-w-[330px] aspect-square rounded-3xl flex items-center justify-center relative overflow-hidden transition-all">
+                        <canvas id="qrCanvas" width="1024" height="1024" class="w-full h-full block transition-opacity duration-200"></canvas>
+
+                        <!-- Empty State -->
+                        <div id="emptyState" class="hidden absolute inset-0 rounded-3xl bg-white/95 border-2 border-dashed border-slate-200 flex flex-col items-center justify-center text-center p-6">
+                            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-sky-100 to-pink-100 text-slate-500 flex items-center justify-center mb-3">
+                                <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+                                    <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+                                </svg>
+                            </div>
+                            <p class="text-sm font-bold text-slate-700">Enter a link or text</p>
+                            <p class="text-xs text-slate-500 mt-1">Your customized QR code will appear here live.</p>
+                        </div>
+
+                        <!-- Error State -->
+                        <div id="errorState" class="hidden absolute inset-0 rounded-3xl bg-rose-50/95 border border-rose-200 flex flex-col items-center justify-center text-center p-6">
+                            <p class="text-sm font-bold text-rose-700">Could not generate QR</p>
+                            <p id="errorMessage" class="text-xs text-rose-600 mt-1">Input text might be too long.</p>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="w-full max-w-[330px] mt-6 space-y-3">
+                        <!-- PNG Resolution Selector -->
+                        <div class="bg-white/80 rounded-2xl p-3.5 border border-slate-200/80 space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <label for="pngSizeInput" class="text-xs font-semibold text-slate-700">PNG Resolution (px)</label>
+                                <div class="inline-flex items-center bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-transparent">
+                                    <input id="pngSizeInput" type="number" min="128" max="4096" step="1" value="1024" class="w-14 bg-transparent text-xs font-mono font-bold text-slate-800 text-right focus:outline-none">
+                                    <span class="text-[11px] font-semibold text-slate-400 ml-1">px</span>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-5 gap-1.5">
+                                <button type="button" data-png-size="256" class="png-size-pill py-1.5 rounded-xl text-[11px] font-medium bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition-all cursor-pointer">256</button>
+                                <button type="button" data-png-size="512" class="png-size-pill py-1.5 rounded-xl text-[11px] font-medium bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition-all cursor-pointer">512</button>
+                                <button type="button" data-png-size="1024" class="png-size-pill py-1.5 rounded-xl text-[11px] font-semibold bg-blue-600 text-white shadow-xs transition-all cursor-pointer">1024</button>
+                                <button type="button" data-png-size="2048" class="png-size-pill py-1.5 rounded-xl text-[11px] font-medium bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition-all cursor-pointer">2048</button>
+                                <button type="button" data-png-size="4096" class="png-size-pill py-1.5 rounded-xl text-[11px] font-medium bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition-all cursor-pointer">4096</button>
+                            </div>
+                        </div>
+
+                        <button id="downloadPngBtn" type="button" class="w-full flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none text-white font-semibold py-3.5 px-5 rounded-2xl shadow-lg shadow-slate-900/15 transition-all cursor-pointer">
+                            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                <polyline points="7 10 12 15 17 10"/>
+                                <line x1="12" y1="15" x2="12" y2="3"/>
+                            </svg>
+                            <span>Download PNG</span>
+                            <span id="pngSizeLabel" class="text-[11px] opacity-75">(1024px)</span>
+                        </button>
+
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <button id="downloadSvgBtn" type="button" class="flex items-center justify-center gap-1.5 bg-white hover:bg-slate-50 active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none text-slate-800 font-semibold py-3 px-4 rounded-2xl border border-slate-200 shadow-xs transition-all text-sm cursor-pointer">
+                                <svg class="w-4 h-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                    <polyline points="14 2 14 8 20 8"/>
+                                </svg>
+                                <span>Download SVG</span>
+                            </button>
+
+                            <button id="resetDesignBtn" type="button" class="flex items-center justify-center gap-1.5 bg-white hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 active:scale-[0.98] text-slate-600 font-semibold py-3 px-4 rounded-2xl border border-slate-200 shadow-xs transition-all text-sm cursor-pointer">
+                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                                    <path d="M3 3v5h5"/>
+                                </svg>
+                                <span>Reset Design</span>
+                            </button>
+                        </div>
+                    </div>
+
+                </section>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900/95 backdrop-blur-md text-white text-xs sm:text-sm font-medium px-5 py-2.5 rounded-full shadow-xl opacity-0 pointer-events-none transition-all duration-300 translate-y-3 z-50">
+        Done!
+    </div>
+
+    <script>
+        /**
+         * ====================================================================
+         * QR STUDIO — STATE & DEFAULTS
+         * ====================================================================
+         */
+        const DEFAULT_URL = '';
+        const CANVAS_SIZE = 1024;
+
+        function createDefaultDesignState() {
+            return {
+                pattern: 'dots',          // classic | bubble | smooth | sharp | elegant | dots
+                eyes: 'bubble',           // classic | circle | bubble | smooth | elegant | dotted
+                colorMode: 'solid',       // solid | gradient
+                fgColor: '#000000',
+                gradStart: '#0284c7',
+                gradEnd: '#db2777',
+                gradType: 'linear',       // linear | radial
+                gradAngle: 135,
+                eyeColorMode: 'same',     // same | custom
+                eyeOuterColor: '#000000',
+                eyeInnerColor: '#2563eb',
+                bgMode: 'solid',          // solid | transparent
+                bgColor: '#ffffff',
+                frame: 'none',            // none | border | bottom | top | badge | pill
+                frameText: 'SCAN ME',
+                frameColor: '#0f172a',
+                frameTextColor: '#ffffff',
+                logoSizePercent: 22,
+                logoShape: 'rounded',     // rounded | circle | original
+                logoPadding: true,
+                pngSize: 1024             // 128 to 4096
+            };
+        }
+
+        const state = {
+            text: DEFAULT_URL,
+            logoDataUrl: null,
+            logoImage: null,
+            currentQr: null,
+            ...createDefaultDesignState()
+        };
+
+        // DOM Elements
+        const canvas = document.getElementById('qrCanvas');
+        const ctx = canvas.getContext('2d');
+        const previewStage = document.getElementById('previewStage');
+        const urlInput = document.getElementById('urlInput');
+        const clearBtn = document.getElementById('clearBtn');
+        const charCount = document.getElementById('charCount');
+        const emptyState = document.getElementById('emptyState');
+        const errorState = document.getElementById('errorState');
+        const errorMessage = document.getElementById('errorMessage');
+        const ecBadge = document.getElementById('ecBadge');
+
+        const downloadPngBtn = document.getElementById('downloadPngBtn');
+        const downloadSvgBtn = document.getElementById('downloadSvgBtn');
+        const resetDesignBtn = document.getElementById('resetDesignBtn');
+        const pngSizeInput = document.getElementById('pngSizeInput');
+        const pngSizeLabel = document.getElementById('pngSizeLabel');
+        const toast = document.getElementById('toast');
+        let toastTimer = null;
+
+        function showToast(msg) {
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0', 'translate-y-3');
+            toast.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', 'translate-y-3');
+            }, 2300);
+        }
+
+        function isValidHex(str) {
+            return /^#[0-9A-Fa-f]{6}$/.test(str);
+        }
+
+        /**
+         * ====================================================================
+         * GEOMETRY & LAYOUT CALCULATIONS (Shared by Canvas & SVG)
+         * ====================================================================
+         */
+        function getLayoutMetrics() {
+            const margin = 28;
+            const cardSize = CANVAS_SIZE - margin * 2; // 968
+            const cardRadius = 72;
+
+            // Default QR box inside card
+            let qrAreaSize = 820;
+            let qrOffsetX = (CANVAS_SIZE - qrAreaSize) / 2;
+            let qrOffsetY = (CANVAS_SIZE - qrAreaSize) / 2;
+
+            if (state.frame === 'border') {
+                qrAreaSize = 760;
+                qrOffsetX = (CANVAS_SIZE - qrAreaSize) / 2;
+                qrOffsetY = (CANVAS_SIZE - qrAreaSize) / 2;
+            } else if (state.frame === 'bottom' || state.frame === 'pill') {
+                qrAreaSize = 720;
+                qrOffsetX = (CANVAS_SIZE - qrAreaSize) / 2;
+                qrOffsetY = margin + 56;
+            } else if (state.frame === 'top') {
+                qrAreaSize = 720;
+                qrOffsetX = (CANVAS_SIZE - qrAreaSize) / 2;
+                qrOffsetY = CANVAS_SIZE - margin - 56 - qrAreaSize;
+            } else if (state.frame === 'badge') {
+                qrAreaSize = 680;
+                qrOffsetX = (CANVAS_SIZE - qrAreaSize) / 2;
+                qrOffsetY = margin + 74;
+            }
+
+            const qrCenterX = qrOffsetX + qrAreaSize / 2;
+            const qrCenterY = qrOffsetY + qrAreaSize / 2;
+            const logoBoxSize = qrAreaSize * (state.logoSizePercent / 100);
+            const logoPad = state.logoPadding ? Math.max(12, logoBoxSize * 0.13) : 0;
+            const maskSize = logoBoxSize + logoPad * 2;
+
+            return {
+                margin,
+                cardSize,
+                cardRadius,
+                qrAreaSize,
+                qrOffsetX,
+                qrOffsetY,
+                qrCenterX,
+                qrCenterY,
+                logoBoxSize,
+                logoX: qrCenterX - logoBoxSize / 2,
+                logoY: qrCenterY - logoBoxSize / 2,
+                maskSize,
+                maskX: qrCenterX - maskSize / 2,
+                maskY: qrCenterY - maskSize / 2,
+                maskRadius: state.logoShape === 'circle' ? maskSize / 2 : (state.logoShape === 'rounded' ? maskSize * 0.22 : 12),
+                logoRadius: state.logoShape === 'circle' ? logoBoxSize / 2 : (state.logoShape === 'rounded' ? logoBoxSize * 0.18 : 0)
+            };
+        }
+
+        function isFinderPattern(row, col, count) {
+            if (row < 7 && col < 7) return true;
+            if (row < 7 && col >= count - 7) return true;
+            if (row >= count - 7 && col < 7) return true;
+            return false;
+        }
+
+        function isInsideLogoMask(cx, cy, moduleSize, m) {
+            if (!state.logoDataUrl || !state.logoPadding) return false;
+            const halfMod = moduleSize * 0.45;
+            if (state.logoShape === 'circle') {
+                return Math.hypot(cx - m.qrCenterX, cy - m.qrCenterY) < (m.maskSize / 2 + halfMod);
+            }
+            const half = m.maskSize / 2 + halfMod;
+            return Math.abs(cx - m.qrCenterX) < half && Math.abs(cy - m.qrCenterY) < half;
+        }
+
+        /**
+         * ====================================================================
+         * CANVAS PATH HELPERS
+         * ====================================================================
+         */
+        function roundRectPath(c, x, y, w, h, tl, tr, br, bl) {
+            if (tr === undefined) { tr = tl; br = tl; bl = tl; }
+            const maxR = Math.min(w / 2, h / 2);
+            tl = Math.min(tl, maxR); tr = Math.min(tr, maxR);
+            br = Math.min(br, maxR); bl = Math.min(bl, maxR);
+            c.beginPath();
+            c.moveTo(x + tl, y);
+            c.lineTo(x + w - tr, y);
+            if (tr > 0) c.quadraticCurveTo(x + w, y, x + w, y + tr);
+            c.lineTo(x + w, y + h - br);
+            if (br > 0) c.quadraticCurveTo(x + w, y + h, x + w - br, y + h);
+            c.lineTo(x + bl, y + h);
+            if (bl > 0) c.quadraticCurveTo(x, y + h, x, y + h - bl);
+            c.lineTo(x, y + tl);
+            if (tl > 0) c.quadraticCurveTo(x, y, x + tl, y);
+            c.closePath();
+        }
+
+        function chamferRectPath(c, x, y, w, h, cut) {
+            c.beginPath();
+            c.moveTo(x + cut, y);
+            c.lineTo(x + w - cut, y);
+            c.lineTo(x + w, y + cut);
+            c.lineTo(x + w, y + h - cut);
+            c.lineTo(x + w - cut, y + h);
+            c.lineTo(x + cut, y + h);
+            c.lineTo(x, y + h - cut);
+            c.lineTo(x, y + cut);
+            c.closePath();
+        }
+
+        function createCanvasPatternFill(targetCtx, m) {
+            if (state.colorMode === 'solid') return state.fgColor;
+            if (state.gradType === 'radial') {
+                const g = targetCtx.createRadialGradient(m.qrCenterX, m.qrCenterY, m.qrAreaSize * 0.05, m.qrCenterX, m.qrCenterY, m.qrAreaSize * 0.65);
+                g.addColorStop(0, state.gradStart);
+                g.addColorStop(1, state.gradEnd);
+                return g;
+            }
+            const rad = (state.gradAngle - 90) * Math.PI / 180;
+            const half = m.qrAreaSize / 2;
+            const x1 = m.qrCenterX - Math.cos(rad) * half;
+            const y1 = m.qrCenterY - Math.sin(rad) * half;
+            const x2 = m.qrCenterX + Math.cos(rad) * half;
+            const y2 = m.qrCenterY + Math.sin(rad) * half;
+            const g = targetCtx.createLinearGradient(x1, y1, x2, y2);
+            g.addColorStop(0, state.gradStart);
+            g.addColorStop(1, state.gradEnd);
+            return g;
+        }
+
+        /**
+         * Draw Finder Eye on Canvas
+         */
+        function drawEyeCanvas(targetCtx, startX, startY, mod, outerFill, innerFill) {
+            const innerSize = 3 * mod;
+            const cx = startX + 3.5 * mod;
+            const cy = startY + 3.5 * mod;
+
+            if (state.eyes === 'dotted') {
+                targetCtx.fillStyle = outerFill;
+                const r = mod * 0.45;
+                for (let i = 0; i < 7; i++) {
+                    for (let j = 0; j < 7; j++) {
+                        if (i === 0 || i === 6 || j === 0 || j === 6) {
+                            targetCtx.beginPath();
+                            targetCtx.arc(startX + (j + 0.5) * mod, startY + (i + 0.5) * mod, r, 0, Math.PI * 2);
+                            targetCtx.fill();
+                        }
+                    }
+                }
+                targetCtx.fillStyle = innerFill;
+                roundRectPath(targetCtx, startX + 2 * mod, startY + 2 * mod, innerSize, innerSize, mod * 0.35);
+                targetCtx.fill();
+                return;
+            }
+
+            if (state.eyes === 'circle') {
+                targetCtx.strokeStyle = outerFill;
+                targetCtx.lineWidth = mod;
+                targetCtx.beginPath();
+                targetCtx.arc(cx, cy, 3 * mod, 0, Math.PI * 2);
+                targetCtx.stroke();
+
+                targetCtx.fillStyle = innerFill;
+                targetCtx.beginPath();
+                targetCtx.arc(cx, cy, 1.5 * mod, 0, Math.PI * 2);
+                targetCtx.fill();
+                return;
+            }
+
+            if (state.eyes === 'elegant') {
+                targetCtx.strokeStyle = outerFill;
+                targetCtx.lineWidth = mod;
+                const rOut = 2.2 * mod;
+                roundRectPath(targetCtx, startX + mod * 0.5, startY + mod * 0.5, 6 * mod, 6 * mod, rOut, 0, rOut, 0);
+                targetCtx.stroke();
+
+                targetCtx.fillStyle = innerFill;
+                const rIn = 1.15 * mod;
+                roundRectPath(targetCtx, startX + 2 * mod, startY + 2 * mod, innerSize, innerSize, rIn, 0, rIn, 0);
+                targetCtx.fill();
+                return;
+            }
+
+            let outerR = 0;
+            let innerR = 0;
+            if (state.eyes === 'smooth') { outerR = 1.0 * mod; innerR = 0.45 * mod; }
+            if (state.eyes === 'bubble') { outerR = 2.0 * mod; innerR = 0.85 * mod; }
+
+            targetCtx.strokeStyle = outerFill;
+            targetCtx.lineWidth = mod;
+            roundRectPath(targetCtx, startX + mod * 0.5, startY + mod * 0.5, 6 * mod, 6 * mod, outerR);
+            targetCtx.stroke();
+
+            targetCtx.fillStyle = innerFill;
+            roundRectPath(targetCtx, startX + 2 * mod, startY + 2 * mod, innerSize, innerSize, innerR);
+            targetCtx.fill();
+        }
+
+        /**
+         * Draw Frame & Card Background on Canvas
+         */
+        function drawFrameCanvas(targetCtx, m) {
+            const isTransparent = state.bgMode === 'transparent';
+
+            if (!isTransparent || state.frame === 'badge') {
+                targetCtx.save();
+                targetCtx.shadowColor = 'rgba(15, 23, 42, 0.10)';
+                targetCtx.shadowBlur = 26;
+                targetCtx.shadowOffsetY = 10;
+                targetCtx.fillStyle = state.frame === 'badge' ? state.frameColor : state.bgColor;
+                roundRectPath(targetCtx, m.margin, m.margin, m.cardSize, m.cardSize, m.cardRadius);
+                targetCtx.fill();
+                targetCtx.restore();
+
+                if (state.frame === 'none') {
+                    targetCtx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+                    targetCtx.lineWidth = 3;
+                    roundRectPath(targetCtx, m.margin, m.margin, m.cardSize, m.cardSize, m.cardRadius);
+                    targetCtx.stroke();
+                }
+            }
+
+            if (state.frame === 'border') {
+                targetCtx.strokeStyle = state.frameColor;
+                targetCtx.lineWidth = 22;
+                roundRectPath(targetCtx, m.margin + 11, m.margin + 11, m.cardSize - 22, m.cardSize - 22, m.cardRadius - 8);
+                targetCtx.stroke();
+            } else if (state.frame === 'bottom') {
+                const barH = 136;
+                const barY = m.margin + m.cardSize - barH - 28;
+                targetCtx.fillStyle = state.frameColor;
+                roundRectPath(targetCtx, m.margin + 48, barY, m.cardSize - 96, barH, 32);
+                targetCtx.fill();
+                drawFrameLabelCanvas(targetCtx, CANVAS_SIZE / 2, barY + barH / 2);
+            } else if (state.frame === 'top') {
+                const barH = 136;
+                const barY = m.margin + 28;
+                targetCtx.fillStyle = state.frameColor;
+                roundRectPath(targetCtx, m.margin + 48, barY, m.cardSize - 96, barH, 32);
+                targetCtx.fill();
+                drawFrameLabelCanvas(targetCtx, CANVAS_SIZE / 2, barY + barH / 2);
+            } else if (state.frame === 'badge') {
+                const innerBoxSize = m.qrAreaSize + 64;
+                const innerX = (CANVAS_SIZE - innerBoxSize) / 2;
+                const innerY = m.qrOffsetY - 32;
+                targetCtx.fillStyle = isTransparent ? '#ffffff' : state.bgColor;
+                roundRectPath(targetCtx, innerX, innerY, innerBoxSize, innerBoxSize, 48);
+                targetCtx.fill();
+                drawFrameLabelCanvas(targetCtx, CANVAS_SIZE / 2, m.margin + m.cardSize - 84);
+            } else if (state.frame === 'pill') {
+                const pillW = 460;
+                const pillH = 112;
+                const pillX = (CANVAS_SIZE - pillW) / 2;
+                const pillY = m.margin + m.cardSize - pillH - 36;
+                targetCtx.fillStyle = state.frameColor;
+                roundRectPath(targetCtx, pillX, pillY, pillW, pillH, pillH / 2);
+                targetCtx.fill();
+                drawFrameLabelCanvas(targetCtx, CANVAS_SIZE / 2, pillY + pillH / 2);
+            }
+        }
+
+        function drawFrameLabelCanvas(targetCtx, cx, cy) {
+            const label = (state.frameText || 'SCAN ME').trim();
+            if (!label) return;
+            targetCtx.save();
+            targetCtx.fillStyle = state.frameTextColor;
+            targetCtx.font = '800 54px Inter, system-ui, sans-serif';
+            targetCtx.textAlign = 'center';
+            targetCtx.textBaseline = 'middle';
+            targetCtx.fillText(label, cx, cy + 3);
+            targetCtx.restore();
+        }
+
+        /**
+         * ====================================================================
+         * CORE RENDERER (Supports Any Target Pixel Size)
+         * ====================================================================
+         */
+        function renderQRToContext(targetCtx, qr, targetSize) {
+            const count = qr.getModuleCount();
+            const m = getLayoutMetrics();
+            const mod = m.qrAreaSize / count;
+            const scale = targetSize / CANVAS_SIZE;
+
+            targetCtx.save();
+            targetCtx.clearRect(0, 0, targetSize, targetSize);
+            targetCtx.imageSmoothingEnabled = true;
+            targetCtx.imageSmoothingQuality = 'high';
+            targetCtx.scale(scale, scale);
+
+            // 1. Frame & Background
+            drawFrameCanvas(targetCtx, m);
+
+            // 2. Fills
+            const patternFill = createCanvasPatternFill(targetCtx, m);
+            const eyeOuterFill = state.eyeColorMode === 'custom' ? state.eyeOuterColor : patternFill;
+            const eyeInnerFill = state.eyeColorMode === 'custom' ? state.eyeInnerColor : patternFill;
+
+            // 3. Draw 3 Corner Eyes
+            drawEyeCanvas(targetCtx, m.qrOffsetX, m.qrOffsetY, mod, eyeOuterFill, eyeInnerFill);
+            drawEyeCanvas(targetCtx, m.qrOffsetX + (count - 7) * mod, m.qrOffsetY, mod, eyeOuterFill, eyeInnerFill);
+            drawEyeCanvas(targetCtx, m.qrOffsetX, m.qrOffsetY + (count - 7) * mod, mod, eyeOuterFill, eyeInnerFill);
+
+            // 4. Draw Data Modules
+            targetCtx.fillStyle = patternFill;
+            const isDark = (r, c) => r >= 0 && c >= 0 && r < count && c < count && !isFinderPattern(r, c, count) && qr.isDark(r, c);
+
+            for (let row = 0; row < count; row++) {
+                for (let col = 0; col < count; col++) {
+                    if (isFinderPattern(row, col, count) || !qr.isDark(row, col)) continue;
+
+                    const x = m.qrOffsetX + col * mod;
+                    const y = m.qrOffsetY + row * mod;
+                    const cx = x + mod / 2;
+                    const cy = y + mod / 2;
+
+                    if (isInsideLogoMask(cx, cy, mod, m)) continue;
+
+                    if (state.pattern === 'dots') {
+                        targetCtx.beginPath();
+                        targetCtx.arc(cx, cy, mod * 0.45, 0, Math.PI * 2);
+                        targetCtx.fill();
+                    } else if (state.pattern === 'classic') {
+                        targetCtx.fillRect(x, y, mod + 0.4, mod + 0.4);
+                    } else if (state.pattern === 'bubble') {
+                        const pad = mod * 0.06;
+                        roundRectPath(targetCtx, x + pad, y + pad, mod - pad * 2, mod - pad * 2, mod * 0.42);
+                        targetCtx.fill();
+                    } else if (state.pattern === 'smooth') {
+                        const t = isDark(row - 1, col);
+                        const b = isDark(row + 1, col);
+                        const l = isDark(row, col - 1);
+                        const r = isDark(row, col + 1);
+                        const rad = mod * 0.44;
+                        roundRectPath(
+                            targetCtx, x, y, mod + 0.35, mod + 0.35,
+                            (!t && !l) ? rad : 0,
+                            (!t && !r) ? rad : 0,
+                            (!b && !r) ? rad : 0,
+                            (!b && !l) ? rad : 0
+                        );
+                        targetCtx.fill();
+                    } else if (state.pattern === 'sharp') {
+                        const pad = mod * 0.04;
+                        chamferRectPath(targetCtx, x + pad, y + pad, mod - pad * 2, mod - pad * 2, mod * 0.26);
+                        targetCtx.fill();
+                    } else if (state.pattern === 'elegant') {
+                        const pad = mod * 0.05;
+                        const rad = mod * 0.45;
+                        roundRectPath(targetCtx, x + pad, y + pad, mod - pad * 2, mod - pad * 2, 0, rad, 0, rad);
+                        targetCtx.fill();
+                    }
+                }
+            }
+
+            // 5. Draw Center Logo
+            if (state.logoDataUrl && state.logoImage) {
+                if (state.logoPadding) {
+                    targetCtx.save();
+                    targetCtx.fillStyle = (state.bgMode === 'transparent' && state.frame !== 'badge') ? '#ffffff' : state.bgColor;
+                    if (state.logoShape === 'circle') {
+                        targetCtx.beginPath();
+                        targetCtx.arc(m.qrCenterX, m.qrCenterY, m.maskSize / 2, 0, Math.PI * 2);
+                        targetCtx.fill();
+                    } else {
+                        roundRectPath(targetCtx, m.maskX, m.maskY, m.maskSize, m.maskSize, m.maskRadius);
+                        targetCtx.fill();
+                    }
+                    targetCtx.restore();
+                }
+
+                targetCtx.save();
+                if (state.logoShape === 'circle') {
+                    targetCtx.beginPath();
+                    targetCtx.arc(m.qrCenterX, m.qrCenterY, m.logoBoxSize / 2, 0, Math.PI * 2);
+                    targetCtx.clip();
+                } else if (state.logoShape === 'rounded') {
+                    roundRectPath(targetCtx, m.logoX, m.logoY, m.logoBoxSize, m.logoBoxSize, m.logoRadius);
+                    targetCtx.clip();
+                }
+
+                const img = state.logoImage;
+                const imgScale = Math.min(m.logoBoxSize / img.width, m.logoBoxSize / img.height);
+                const drawW = img.width * imgScale;
+                const drawH = img.height * imgScale;
+                targetCtx.drawImage(img, m.qrCenterX - drawW / 2, m.qrCenterY - drawH / 2, drawW, drawH);
+                targetCtx.restore();
+            }
+
+            targetCtx.restore();
+        }
+
+        /**
+         * ====================================================================
+         * MAIN CANVAS RENDER FUNCTION
+         * ====================================================================
+         */
+        function renderQRCode() {
+            const trimmed = state.text.trim();
+            charCount.textContent = `${state.text.length} chars`;
+
+            // Toggle checkerboard on preview stage when transparent
+            if (state.bgMode === 'transparent' && state.frame !== 'badge') {
+                previewStage.classList.add('checkerboard-bg');
+            } else {
+                previewStage.classList.remove('checkerboard-bg');
+            }
+
+            if (!trimmed) {
+                state.currentQr = null;
+                ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+                canvas.classList.add('opacity-0');
+                emptyState.classList.remove('hidden');
+                errorState.classList.add('hidden');
+                downloadPngBtn.disabled = true;
+                downloadSvgBtn.disabled = true;
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            canvas.classList.remove('opacity-0');
+
+            const ecLevel = state.logoDataUrl ? 'H' : 'M';
+            ecBadge.textContent = `EC Level: ${ecLevel}`;
+
+            try {
+                const qr = qrcode(0, ecLevel);
+                qr.addData(trimmed, 'Byte');
+                qr.make();
+                state.currentQr = qr;
+
+                errorState.classList.add('hidden');
+                downloadPngBtn.disabled = false;
+                downloadSvgBtn.disabled = false;
+
+                renderQRToContext(ctx, qr, CANVAS_SIZE);
+
+            } catch (err) {
+                console.error(err);
+                state.currentQr = null;
+                errorMessage.textContent = 'The input text is too long for this error correction level.';
+                errorState.classList.remove('hidden');
+                downloadPngBtn.disabled = true;
+                downloadSvgBtn.disabled = true;
+            }
+        }
+
+        /**
+         * ====================================================================
+         * CLEAN VECTOR SVG GENERATOR (Matches Canvas 1:1)
+         * ====================================================================
+         */
+        function svgRoundRectPath(x, y, w, h, tl, tr, br, bl) {
+            const f = (n) => Number(n.toFixed(2));
+            return `M${f(x + tl)},${f(y)} H${f(x + w - tr)} ${tr ? `Q${f(x + w)},${f(y)} ${f(x + w)},${f(y + tr)}` : ''} V${f(y + h - br)} ${br ? `Q${f(x + w)},${f(y + h)} ${f(x + w - br)},${f(y + h)}` : ''} H${f(x + bl)} ${bl ? `Q${f(x)},${f(y + h)} ${f(x)},${f(y + h - bl)}` : ''} V${f(y + tl)} ${tl ? `Q${f(x)},${f(y)} ${f(x + tl)},${f(y)}` : ''} Z`;
+        }
+
+        function buildSVGString() {
+            const qr = state.currentQr;
+            if (!qr) return '';
+
+            const f = (n) => Number(n.toFixed(2));
+            const count = qr.getModuleCount();
+            const m = getLayoutMetrics();
+            const mod = m.qrAreaSize / count;
+            const isTransparent = state.bgMode === 'transparent';
+
+            // Defs: Gradient + Shadow + Logo Clip
+            let defs = `
+    <filter id="cardShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="10" stdDeviation="13" flood-color="#0f172a" flood-opacity="0.10"/>
+    </filter>`;
+
+            if (state.colorMode === 'gradient') {
+                if (state.gradType === 'radial') {
+                    defs += `
+    <radialGradient id="qrGrad" cx="50%" cy="50%" r="60%">
+      <stop offset="0%" stop-color="${state.gradStart}"/>
+      <stop offset="100%" stop-color="${state.gradEnd}"/>
+    </radialGradient>`;
+                } else {
+                    const rad = (state.gradAngle - 90) * Math.PI / 180;
+                    const x1 = 50 - Math.cos(rad) * 50;
+                    const y1 = 50 - Math.sin(rad) * 50;
+                    const x2 = 50 + Math.cos(rad) * 50;
+                    const y2 = 50 + Math.sin(rad) * 50;
+                    defs += `
+    <linearGradient id="qrGrad" x1="${f(x1)}%" y1="${f(y1)}%" x2="${f(x2)}%" y2="${f(y2)}%">
+      <stop offset="0%" stop-color="${state.gradStart}"/>
+      <stop offset="100%" stop-color="${state.gradEnd}"/>
+    </linearGradient>`;
+                }
+            }
+
+            if (state.logoDataUrl && state.logoShape !== 'original') {
+                if (state.logoShape === 'circle') {
+                    defs += `
+    <clipPath id="logoClip"><circle cx="${f(m.qrCenterX)}" cy="${f(m.qrCenterY)}" r="${f(m.logoBoxSize / 2)}"/></clipPath>`;
+                } else {
+                    defs += `
+    <clipPath id="logoClip"><rect x="${f(m.logoX)}" y="${f(m.logoY)}" width="${f(m.logoBoxSize)}" height="${f(m.logoBoxSize)}" rx="${f(m.logoRadius)}"/></clipPath>`;
+                }
+            }
+
+            const patternFill = state.colorMode === 'gradient' ? 'url(#qrGrad)' : state.fgColor;
+            const eyeOuterFill = state.eyeColorMode === 'custom' ? state.eyeOuterColor : patternFill;
+            const eyeInnerFill = state.eyeColorMode === 'custom' ? state.eyeInnerColor : patternFill;
+
+            // Frame SVG
+            let frameSVG = '';
+            const safeText = (state.frameText || 'SCAN ME').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            if (!isTransparent || state.frame === 'badge') {
+                const bgFill = state.frame === 'badge' ? state.frameColor : state.bgColor;
+                const strokeAttr = state.frame === 'none' ? ' stroke="rgba(148,163,184,0.28)" stroke-width="3"' : '';
+                frameSVG += `  <rect x="${m.margin}" y="${m.margin}" width="${m.cardSize}" height="${m.cardSize}" rx="${m.cardRadius}" fill="${bgFill}"${strokeAttr} filter="url(#cardShadow)"/>\n`;
+            }
+            if (state.frame === 'border') {
+                frameSVG += `  <rect x="${m.margin + 11}" y="${m.margin + 11}" width="${m.cardSize - 22}" height="${m.cardSize - 22}" rx="${m.cardRadius - 8}" fill="none" stroke="${state.frameColor}" stroke-width="22"/>\n`;
+            } else if (state.frame === 'bottom') {
+                const barY = m.margin + m.cardSize - 164;
+                frameSVG += `  <rect x="${m.margin + 48}" y="${barY}" width="${m.cardSize - 96}" height="136" rx="32" fill="${state.frameColor}"/>\n`;
+                frameSVG += `  <text x="512" y="${barY + 86}" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="54" fill="${state.frameTextColor}">${safeText}</text>\n`;
+            } else if (state.frame === 'top') {
+                const barY = m.margin + 28;
+                frameSVG += `  <rect x="${m.margin + 48}" y="${barY}" width="${m.cardSize - 96}" height="136" rx="32" fill="${state.frameColor}"/>\n`;
+                frameSVG += `  <text x="512" y="${barY + 86}" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="54" fill="${state.frameTextColor}">${safeText}</text>\n`;
+            } else if (state.frame === 'badge') {
+                const innerBoxSize = m.qrAreaSize + 64;
+                const innerX = (CANVAS_SIZE - innerBoxSize) / 2;
+                const innerY = m.qrOffsetY - 32;
+                frameSVG += `  <rect x="${f(innerX)}" y="${f(innerY)}" width="${f(innerBoxSize)}" height="${f(innerBoxSize)}" rx="48" fill="${isTransparent ? '#ffffff' : state.bgColor}"/>\n`;
+                frameSVG += `  <text x="512" y="${m.margin + m.cardSize - 66}" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="54" fill="${state.frameTextColor}">${safeText}</text>\n`;
+            } else if (state.frame === 'pill') {
+                const pillY = m.margin + m.cardSize - 148;
+                frameSVG += `  <rect x="282" y="${pillY}" width="460" height="112" rx="56" fill="${state.frameColor}"/>\n`;
+                frameSVG += `  <text x="512" y="${pillY + 74}" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="54" fill="${state.frameTextColor}">${safeText}</text>\n`;
+            }
+
+            // Eyes SVG
+            const eyeSVG = (sx, sy) => {
+                const cx = sx + 3.5 * mod, cy = sy + 3.5 * mod;
+                if (state.eyes === 'dotted') {
+                    let s = '';
+                    const r = f(mod * 0.45);
+                    for (let i = 0; i < 7; i++) {
+                        for (let j = 0; j < 7; j++) {
+                            if (i === 0 || i === 6 || j === 0 || j === 6) {
+                                s += `  <circle cx="${f(sx + (j + 0.5) * mod)}" cy="${f(sy + (i + 0.5) * mod)}" r="${r}" fill="${eyeOuterFill}"/>\n`;
+                            }
+                        }
+                    }
+                    s += `  <rect x="${f(sx + 2 * mod)}" y="${f(sy + 2 * mod)}" width="${f(3 * mod)}" height="${f(3 * mod)}" rx="${f(mod * 0.35)}" fill="${eyeInnerFill}"/>\n`;
+                    return s;
+                }
+                if (state.eyes === 'circle') {
+                    return `  <circle cx="${f(cx)}" cy="${f(cy)}" r="${f(3 * mod)}" fill="none" stroke="${eyeOuterFill}" stroke-width="${f(mod)}"/>\n` +
+                           `  <circle cx="${f(cx)}" cy="${f(cy)}" r="${f(1.5 * mod)}" fill="${eyeInnerFill}"/>\n`;
+                }
+                if (state.eyes === 'elegant') {
+                    const pOut = svgRoundRectPath(sx + mod * 0.5, sy + mod * 0.5, 6 * mod, 6 * mod, 2.2 * mod, 0, 2.2 * mod, 0);
+                    const pIn = svgRoundRectPath(sx + 2 * mod, sy + 2 * mod, 3 * mod, 3 * mod, 1.15 * mod, 0, 1.15 * mod, 0);
+                    return `  <path d="${pOut}" fill="none" stroke="${eyeOuterFill}" stroke-width="${f(mod)}"/>\n` +
+                           `  <path d="${pIn}" fill="${eyeInnerFill}"/>\n`;
+                }
+                let outerR = 0, innerR = 0;
+                if (state.eyes === 'smooth') { outerR = 1.0 * mod; innerR = 0.45 * mod; }
+                if (state.eyes === 'bubble') { outerR = 2.0 * mod; innerR = 0.85 * mod; }
+                return `  <rect x="${f(sx + mod * 0.5)}" y="${f(sy + mod * 0.5)}" width="${f(6 * mod)}" height="${f(6 * mod)}" rx="${f(outerR)}" fill="none" stroke="${eyeOuterFill}" stroke-width="${f(mod)}"/>\n` +
+                       `  <rect x="${f(sx + 2 * mod)}" y="${f(sy + 2 * mod)}" width="${f(3 * mod)}" height="${f(3 * mod)}" rx="${f(innerR)}" fill="${eyeInnerFill}"/>\n`;
+            };
+
+            let eyesMarkup =
+                eyeSVG(m.qrOffsetX, m.qrOffsetY) +
+                eyeSVG(m.qrOffsetX + (count - 7) * mod, m.qrOffsetY) +
+                eyeSVG(m.qrOffsetX, m.qrOffsetY + (count - 7) * mod);
+
+            // Data Modules SVG
+            const isDark = (r, c) => r >= 0 && c >= 0 && r < count && c < count && !isFinderPattern(r, c, count) && qr.isDark(r, c);
+            const mods = [];
+            for (let row = 0; row < count; row++) {
+                for (let col = 0; col < count; col++) {
+                    if (isFinderPattern(row, col, count) || !qr.isDark(row, col)) continue;
+                    const x = m.qrOffsetX + col * mod;
+                    const y = m.qrOffsetY + row * mod;
+                    const cx = x + mod / 2, cy = y + mod / 2;
+                    if (isInsideLogoMask(cx, cy, mod, m)) continue;
+
+                    if (state.pattern === 'dots') {
+                        mods.push(`  <circle cx="${f(cx)}" cy="${f(cy)}" r="${f(mod * 0.45)}" fill="${patternFill}"/>`);
+                    } else if (state.pattern === 'classic') {
+                        mods.push(`  <rect x="${f(x)}" y="${f(y)}" width="${f(mod + 0.3)}" height="${f(mod + 0.3)}" fill="${patternFill}"/>`);
+                    } else if (state.pattern === 'bubble') {
+                        const pad = mod * 0.06;
+                        mods.push(`  <rect x="${f(x + pad)}" y="${f(y + pad)}" width="${f(mod - pad * 2)}" height="${f(mod - pad * 2)}" rx="${f(mod * 0.42)}" fill="${patternFill}"/>`);
+                    } else if (state.pattern === 'smooth') {
+                        const t = isDark(row - 1, col), b = isDark(row + 1, col), l = isDark(row, col - 1), r = isDark(row, col + 1);
+                        const rad = mod * 0.44;
+                        const d = svgRoundRectPath(x, y, mod + 0.3, mod + 0.3, (!t && !l) ? rad : 0, (!t && !r) ? rad : 0, (!b && !r) ? rad : 0, (!b && !l) ? rad : 0);
+                        mods.push(`  <path d="${d}" fill="${patternFill}"/>`);
+                    } else if (state.pattern === 'sharp') {
+                        const pad = mod * 0.04, cut = mod * 0.26, x1 = x + pad, y1 = y + pad, s = mod - pad * 2;
+                        const pts = `${f(x1 + cut)},${f(y1)} ${f(x1 + s - cut)},${f(y1)} ${f(x1 + s)},${f(y1 + cut)} ${f(x1 + s)},${f(y1 + s - cut)} ${f(x1 + s - cut)},${f(y1 + s)} ${f(x1 + cut)},${f(y1 + s)} ${f(x1)},${f(y1 + s - cut)} ${f(x1)},${f(y1 + cut)}`;
+                        mods.push(`  <polygon points="${pts}" fill="${patternFill}"/>`);
+                    } else if (state.pattern === 'elegant') {
+                        const pad = mod * 0.05, rad = mod * 0.45;
+                        const d = svgRoundRectPath(x + pad, y + pad, mod - pad * 2, mod - pad * 2, 0, rad, 0, rad);
+                        mods.push(`  <path d="${d}" fill="${patternFill}"/>`);
+                    }
+                }
+            }
+
+            // Logo SVG
+            let logoSVG = '';
+            if (state.logoDataUrl) {
+                if (state.logoPadding) {
+                    const padFill = (isTransparent && state.frame !== 'badge') ? '#ffffff' : state.bgColor;
+                    if (state.logoShape === 'circle') {
+                        logoSVG += `  <circle cx="${f(m.qrCenterX)}" cy="${f(m.qrCenterY)}" r="${f(m.maskSize / 2)}" fill="${padFill}"/>\n`;
+                    } else {
+                        logoSVG += `  <rect x="${f(m.maskX)}" y="${f(m.maskY)}" width="${f(m.maskSize)}" height="${f(m.maskSize)}" rx="${f(m.maskRadius)}" fill="${padFill}"/>\n`;
+                    }
+                }
+                const clipAttr = state.logoShape !== 'original' ? ' clip-path="url(#logoClip)"' : '';
+                logoSVG += `  <image href="${state.logoDataUrl}" x="${f(m.logoX)}" y="${f(m.logoY)}" width="${f(m.logoBoxSize)}" height="${f(m.logoBoxSize)}" preserveAspectRatio="xMidYMid meet"${clipAttr}/>\n`;
+            }
+
+            return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${CANVAS_SIZE} ${CANVAS_SIZE}" width="${CANVAS_SIZE}" height="${CANVAS_SIZE}">
+  <defs>${defs}
+  </defs>
+${frameSVG}${eyesMarkup}${mods.join('\n')}
+${logoSVG}</svg>`;
+        }
+
+        /**
+         * ====================================================================
+         * UI SYNCHRONIZATION HELPERS
+         * ====================================================================
+         */
+        function syncAllUI() {
+            // Pattern cards
+            document.querySelectorAll('.pattern-card').forEach(btn => {
+                const active = btn.dataset.pattern === state.pattern;
+                const box = btn.querySelector('.card-box');
+                const label = btn.querySelector('span');
+                box.className = active
+                    ? 'card-box w-full aspect-square rounded-2xl border-2 border-blue-500 ring-2 ring-blue-500/20 bg-white flex items-center justify-center p-3 transition-all'
+                    : 'card-box w-full aspect-square rounded-2xl border-2 border-slate-200 bg-white flex items-center justify-center p-3 group-hover:border-blue-300 transition-all';
+                label.className = active ? 'text-xs font-semibold text-blue-600' : 'text-xs font-medium text-slate-600';
+            });
+
+            // Eye cards
+            document.querySelectorAll('.eye-card').forEach(btn => {
+                const active = btn.dataset.eyes === state.eyes;
+                const box = btn.querySelector('.card-box');
+                const label = btn.querySelector('span');
+                box.className = active
+                    ? 'card-box w-full aspect-square rounded-2xl border-2 border-blue-500 ring-2 ring-blue-500/20 bg-white flex items-center justify-center p-3.5 transition-all'
+                    : 'card-box w-full aspect-square rounded-2xl border-2 border-slate-200 bg-white flex items-center justify-center p-3.5 group-hover:border-blue-300 transition-all';
+                label.className = active ? 'text-xs font-semibold text-blue-600' : 'text-xs font-medium text-slate-600';
+            });
+
+            // Color mode
+            document.querySelectorAll('.color-mode-btn').forEach(btn => {
+                const active = btn.dataset.colorMode === state.colorMode;
+                btn.className = active
+                    ? 'color-mode-btn px-4 py-1.5 rounded-lg text-xs font-semibold bg-white text-blue-600 shadow-xs transition-all cursor-pointer'
+                    : 'color-mode-btn px-4 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all cursor-pointer';
+            });
+            document.getElementById('solidColorControls').classList.toggle('hidden', state.colorMode !== 'solid');
+            document.getElementById('gradientColorControls').classList.toggle('hidden', state.colorMode !== 'gradient');
+
+            // Color inputs
+            document.getElementById('fgColorPicker').value = state.fgColor;
+            document.getElementById('fgHexInput').value = state.fgColor.toUpperCase();
+            document.querySelectorAll('.fg-swatch').forEach(sw => {
+                const active = sw.dataset.swatch.toLowerCase() === state.fgColor.toLowerCase();
+                sw.classList.toggle('ring-2', active);
+                sw.classList.toggle('ring-offset-2', active);
+                sw.classList.toggle('ring-blue-500', active);
+            });
+
+            document.getElementById('gradStartPicker').value = state.gradStart;
+            document.getElementById('gradStartHex').value = state.gradStart.toUpperCase();
+            document.getElementById('gradEndPicker').value = state.gradEnd;
+            document.getElementById('gradEndHex').value = state.gradEnd.toUpperCase();
+            document.getElementById('gradAngleSlider').value = state.gradAngle;
+            document.getElementById('gradAngleVal').textContent = `${state.gradAngle}°`;
+            document.getElementById('gradAngleWrap').classList.toggle('opacity-40', state.gradType === 'radial');
+            document.querySelectorAll('.grad-type-btn').forEach(btn => {
+                const active = btn.dataset.gradType === state.gradType;
+                btn.className = active
+                    ? 'grad-type-btn py-1 rounded-lg text-xs font-semibold bg-white text-blue-600 shadow-xs cursor-pointer'
+                    : 'grad-type-btn py-1 rounded-lg text-xs font-medium text-slate-600 cursor-pointer';
+            });
+
+            // Eye color mode
+            document.querySelectorAll('.eye-color-mode-btn').forEach(btn => {
+                const active = btn.dataset.eyeColorMode === state.eyeColorMode;
+                btn.className = active
+                    ? 'eye-color-mode-btn px-4 py-1.5 rounded-lg text-xs font-semibold bg-white text-blue-600 shadow-xs transition-all cursor-pointer'
+                    : 'eye-color-mode-btn px-4 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all cursor-pointer';
+            });
+            document.getElementById('customEyeColorControls').classList.toggle('hidden', state.eyeColorMode !== 'custom');
+            document.getElementById('eyeOuterPicker').value = state.eyeOuterColor;
+            document.getElementById('eyeOuterHex').value = state.eyeOuterColor.toUpperCase();
+            document.getElementById('eyeInnerPicker').value = state.eyeInnerColor;
+            document.getElementById('eyeInnerHex').value = state.eyeInnerColor.toUpperCase();
+
+            // Background mode
+            document.querySelectorAll('.bg-mode-btn').forEach(btn => {
+                const active = btn.dataset.bgMode === state.bgMode;
+                btn.className = active
+                    ? 'bg-mode-btn px-4 py-1.5 rounded-lg text-xs font-semibold bg-white text-blue-600 shadow-xs transition-all cursor-pointer'
+                    : 'bg-mode-btn px-4 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all cursor-pointer';
+            });
+            document.getElementById('solidBgControls').classList.toggle('hidden', state.bgMode !== 'solid');
+            document.getElementById('bgColorPicker').value = state.bgColor;
+            document.getElementById('bgHexInput').value = state.bgColor.toUpperCase();
+
+            // Frame cards & options
+            document.querySelectorAll('.frame-card').forEach(btn => {
+                const active = btn.dataset.frame === state.frame;
+                const box = btn.querySelector('.card-box');
+                const label = btn.querySelector('span');
+                box.className = active
+                    ? 'card-box w-full aspect-square rounded-2xl border-2 border-blue-500 ring-2 ring-blue-500/20 bg-white flex flex-col items-center justify-center p-2.5 transition-all'
+                    : 'card-box w-full aspect-square rounded-2xl border-2 border-slate-200 bg-white flex flex-col items-center justify-center p-2.5 group-hover:border-blue-300 transition-all';
+                label.className = active ? 'text-xs font-semibold text-blue-600' : 'text-xs font-medium text-slate-600';
+            });
+            const hasFrame = state.frame !== 'none';
+            const hasText = ['bottom', 'top', 'badge', 'pill'].includes(state.frame);
+            document.getElementById('frameOptions').classList.toggle('hidden', !hasFrame);
+            document.getElementById('frameTextWrap').classList.toggle('hidden', !hasText);
+            document.getElementById('frameTextColorWrap').classList.toggle('hidden', !hasText);
+            document.getElementById('frameTextInput').value = state.frameText;
+            document.getElementById('frameColorPicker').value = state.frameColor;
+            document.getElementById('frameColorHex').value = state.frameColor.toUpperCase();
+            document.getElementById('frameTextColorPicker').value = state.frameTextColor;
+            document.getElementById('frameTextColorHex').value = state.frameTextColor.toUpperCase();
+
+            // Logo controls
+            document.getElementById('logoSizeSlider').value = state.logoSizePercent;
+            document.getElementById('logoSizeValue').textContent = `${state.logoSizePercent}%`;
+            document.getElementById('logoPaddingToggle').checked = state.logoPadding;
+            document.querySelectorAll('.logo-shape-btn').forEach(btn => {
+                const active = btn.dataset.logoShape === state.logoShape;
+                btn.className = active
+                    ? 'logo-shape-btn py-1.5 px-2 rounded-lg text-xs font-semibold bg-white text-blue-600 shadow-xs cursor-pointer'
+                    : 'logo-shape-btn py-1.5 px-2 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 cursor-pointer';
+            });
+
+            syncPngSizeUI();
+        }
+
+        function syncPngSizeUI() {
+            pngSizeInput.value = state.pngSize;
+            pngSizeLabel.textContent = `(${state.pngSize}px)`;
+            document.querySelectorAll('.png-size-pill').forEach(btn => {
+                const active = Number(btn.dataset.pngSize) === state.pngSize;
+                btn.className = active
+                    ? 'png-size-pill py-1.5 rounded-xl text-[11px] font-semibold bg-blue-600 text-white shadow-xs transition-all cursor-pointer'
+                    : 'png-size-pill py-1.5 rounded-xl text-[11px] font-medium bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition-all cursor-pointer';
+            });
+        }
+
+        /**
+         * ====================================================================
+         * EVENT LISTENERS
+         * ====================================================================
+         */
+        // PNG Resolution Controls
+        document.querySelectorAll('.png-size-pill').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.pngSize = Number(btn.dataset.pngSize);
+                syncPngSizeUI();
+            });
+        });
+
+        pngSizeInput.addEventListener('input', (e) => {
+            const val = parseInt(e.target.value, 10);
+            if (!isNaN(val) && val >= 128 && val <= 4096) {
+                state.pngSize = val;
+                pngSizeLabel.textContent = `(${state.pngSize}px)`;
+                document.querySelectorAll('.png-size-pill').forEach(btn => {
+                    const active = Number(btn.dataset.pngSize) === state.pngSize;
+                    btn.className = active
+                        ? 'png-size-pill py-1.5 rounded-xl text-[11px] font-semibold bg-blue-600 text-white shadow-xs transition-all cursor-pointer'
+                        : 'png-size-pill py-1.5 rounded-xl text-[11px] font-medium bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition-all cursor-pointer';
+                });
+            }
+        });
+
+        pngSizeInput.addEventListener('change', (e) => {
+            let val = parseInt(e.target.value, 10);
+            if (isNaN(val)) val = 1024;
+            val = Math.max(128, Math.min(4096, val));
+            state.pngSize = val;
+            syncPngSizeUI();
+        });
+
+        // URL Input & Clear
+        urlInput.addEventListener('input', (e) => {
+            state.text = e.target.value;
+            renderQRCode();
+        });
+
+        clearBtn.addEventListener('click', () => {
+            state.text = '';
+            urlInput.value = '';
+            urlInput.focus();
+            renderQRCode();
+        });
+
+        // Tabs
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const target = btn.dataset.tab;
+                document.querySelectorAll('.tab-btn').forEach(b => {
+                    const active = b.dataset.tab === target;
+                    b.className = active
+                        ? 'tab-btn flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-white text-blue-600 shadow-xs transition-all cursor-pointer'
+                        : 'tab-btn flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-all cursor-pointer';
+                });
+                document.querySelectorAll('.tab-panel').forEach(p => {
+                    p.classList.toggle('hidden', p.id !== `panel-${target}`);
+                });
+            });
+        });
+
+        // Pattern & Eyes Selection
+        document.querySelectorAll('.pattern-card').forEach(btn => {
+            btn.addEventListener('click', () => { state.pattern = btn.dataset.pattern; syncAllUI(); renderQRCode(); });
+        });
+        document.querySelectorAll('.eye-card').forEach(btn => {
+            btn.addEventListener('click', () => { state.eyes = btn.dataset.eyes; syncAllUI(); renderQRCode(); });
+        });
+
+        // Logo Upload & Controls
+        const dropZone = document.getElementById('dropZone');
+        const logoFileInput = document.getElementById('logoFileInput');
+        const logoControls = document.getElementById('logoControls');
+        const logoThumb = document.getElementById('logoThumb');
+        const logoFileName = document.getElementById('logoFileName');
+        const logoStatusBadge = document.getElementById('logoStatusBadge');
+
+        function handleLogoFile(file) {
+            if (!file) return;
+            if (!['image/png', 'image/jpeg', 'image/svg+xml', 'image/webp'].includes(file.type)) {
+                showToast('Please upload PNG, JPG, SVG, or WebP.');
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    state.logoDataUrl = e.target.result;
+                    state.logoImage = img;
+                    logoThumb.src = state.logoDataUrl;
+                    logoFileName.textContent = file.name;
+                    logoControls.classList.remove('hidden');
+                    dropZone.classList.add('hidden');
+                    logoStatusBadge.textContent = 'Logo Active';
+                    logoStatusBadge.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700';
+                    renderQRCode();
+                    showToast('Logo added! Error correction set to High (H).');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        dropZone.addEventListener('click', () => logoFileInput.click());
+        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('border-blue-500', 'bg-sky-50/70'); });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('border-blue-500', 'bg-sky-50/70'));
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('border-blue-500', 'bg-sky-50/70');
+            if (e.dataTransfer.files[0]) handleLogoFile(e.dataTransfer.files[0]);
+        });
+        logoFileInput.addEventListener('change', (e) => { if (e.target.files[0]) handleLogoFile(e.target.files[0]); });
+
+        document.getElementById('removeLogoBtn').addEventListener('click', () => {
+            state.logoDataUrl = null;
+            state.logoImage = null;
+            logoFileInput.value = '';
+            logoControls.classList.add('hidden');
+            dropZone.classList.remove('hidden');
+            logoStatusBadge.textContent = 'No Logo';
+            logoStatusBadge.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-500';
+            renderQRCode();
+            showToast('Logo removed.');
+        });
+
+        document.getElementById('logoSizeSlider').addEventListener('input', (e) => {
+            state.logoSizePercent = Number(e.target.value);
+            document.getElementById('logoSizeValue').textContent = `${state.logoSizePercent}%`;
+            renderQRCode();
+        });
+        document.querySelectorAll('.logo-shape-btn').forEach(btn => {
+            btn.addEventListener('click', () => { state.logoShape = btn.dataset.logoShape; syncAllUI(); renderQRCode(); });
+        });
+        document.getElementById('logoPaddingToggle').addEventListener('change', (e) => {
+            state.logoPadding = e.target.checked;
+            renderQRCode();
+        });
+
+        // Color Controls Helper
+        function bindColorPair(pickerId, hexId, key) {
+            const picker = document.getElementById(pickerId);
+            const hex = document.getElementById(hexId);
+            picker.addEventListener('input', (e) => {
+                state[key] = e.target.value;
+                hex.value = e.target.value.toUpperCase();
+                if (key === 'fgColor') syncAllUI();
+                renderQRCode();
+            });
+            hex.addEventListener('input', (e) => {
+                let v = e.target.value.trim();
+                if (!v.startsWith('#')) v = '#' + v;
+                if (isValidHex(v)) {
+                    state[key] = v;
+                    picker.value = v;
+                    if (key === 'fgColor') syncAllUI();
+                    renderQRCode();
+                }
+            });
+        }
+
+        bindColorPair('fgColorPicker', 'fgHexInput', 'fgColor');
+        bindColorPair('gradStartPicker', 'gradStartHex', 'gradStart');
+        bindColorPair('gradEndPicker', 'gradEndHex', 'gradEnd');
+        bindColorPair('eyeOuterPicker', 'eyeOuterHex', 'eyeOuterColor');
+        bindColorPair('eyeInnerPicker', 'eyeInnerHex', 'eyeInnerColor');
+        bindColorPair('bgColorPicker', 'bgHexInput', 'bgColor');
+        bindColorPair('frameColorPicker', 'frameColorHex', 'frameColor');
+        bindColorPair('frameTextColorPicker', 'frameTextColorHex', 'frameTextColor');
+
+        document.querySelectorAll('.color-mode-btn').forEach(btn => {
+            btn.addEventListener('click', () => { state.colorMode = btn.dataset.colorMode; syncAllUI(); renderQRCode(); });
+        });
+        document.querySelectorAll('.fg-swatch').forEach(btn => {
+            btn.addEventListener('click', () => { state.fgColor = btn.dataset.swatch; syncAllUI(); renderQRCode(); });
+        });
+        document.querySelectorAll('.grad-type-btn').forEach(btn => {
+            btn.addEventListener('click', () => { state.gradType = btn.dataset.gradType; syncAllUI(); renderQRCode(); });
+        });
+        document.getElementById('gradAngleSlider').addEventListener('input', (e) => {
+            state.gradAngle = Number(e.target.value);
+            document.getElementById('gradAngleVal').textContent = `${state.gradAngle}°`;
+            renderQRCode();
+        });
+        document.querySelectorAll('.grad-preset').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const [s, e] = btn.dataset.gp.split(',');
+                state.gradStart = s; state.gradEnd = e;
+                syncAllUI(); renderQRCode();
+            });
+        });
+
+        document.querySelectorAll('.eye-color-mode-btn').forEach(btn => {
+            btn.addEventListener('click', () => { state.eyeColorMode = btn.dataset.eyeColorMode; syncAllUI(); renderQRCode(); });
+        });
+        document.querySelectorAll('.bg-mode-btn').forEach(btn => {
+            btn.addEventListener('click', () => { state.bgMode = btn.dataset.bgMode; syncAllUI(); renderQRCode(); });
+        });
+        document.querySelectorAll('.bg-swatch').forEach(btn => {
+            btn.addEventListener('click', () => { state.bgColor = btn.dataset.bgSwatch; syncAllUI(); renderQRCode(); });
+        });
+
+        // Frame Controls
+        document.querySelectorAll('.frame-card').forEach(btn => {
+            btn.addEventListener('click', () => { state.frame = btn.dataset.frame; syncAllUI(); renderQRCode(); });
+        });
+        document.getElementById('frameTextInput').addEventListener('input', (e) => {
+            state.frameText = e.target.value;
+            renderQRCode();
+        });
+
+        // Templates
+        const TEMPLATES = {
+            'modern-dots': { pattern: 'dots', eyes: 'bubble', colorMode: 'solid', fgColor: '#000000', eyeColorMode: 'same', bgMode: 'solid', bgColor: '#ffffff', frame: 'none' },
+            'classic-black': { pattern: 'classic', eyes: 'classic', colorMode: 'solid', fgColor: '#000000', eyeColorMode: 'same', bgMode: 'solid', bgColor: '#ffffff', frame: 'none' },
+            'ocean-gradient': { pattern: 'smooth', eyes: 'circle', colorMode: 'gradient', gradStart: '#2563eb', gradEnd: '#06b6d4', gradType: 'linear', gradAngle: 135, eyeColorMode: 'same', bgMode: 'solid', bgColor: '#ffffff', frame: 'none' },
+            'sunset-pink-blue': { pattern: 'bubble', eyes: 'bubble', colorMode: 'gradient', gradStart: '#0284c7', gradEnd: '#db2777', gradType: 'linear', gradAngle: 135, eyeColorMode: 'same', bgMode: 'solid', bgColor: '#ffffff', frame: 'pill', frameText: 'SCAN ME', frameColor: '#db2777', frameTextColor: '#ffffff' },
+            'royal-purple': { pattern: 'elegant', eyes: 'elegant', colorMode: 'solid', fgColor: '#6d28d9', eyeColorMode: 'custom', eyeOuterColor: '#4c1d95', eyeInnerColor: '#ec4899', bgMode: 'solid', bgColor: '#ffffff', frame: 'bottom', frameText: 'VISIT US', frameColor: '#4c1d95', frameTextColor: '#ffffff' },
+            'emerald-minimal': { pattern: 'dots', eyes: 'smooth', colorMode: 'solid', fgColor: '#059669', eyeColorMode: 'same', bgMode: 'solid', bgColor: '#f0fdf4', frame: 'border', frameColor: '#059669' },
+            'transparent-dark': { pattern: 'smooth', eyes: 'bubble', colorMode: 'solid', fgColor: '#0f172a', eyeColorMode: 'same', bgMode: 'transparent', frame: 'none' },
+            'scan-badge': { pattern: 'dots', eyes: 'bubble', colorMode: 'solid', fgColor: '#0f172a', eyeColorMode: 'custom', eyeOuterColor: '#0f172a', eyeInnerColor: '#0284c7', bgMode: 'solid', bgColor: '#ffffff', frame: 'badge', frameText: 'SCAN ME', frameColor: '#0f172a', frameTextColor: '#ffffff' }
+        };
+
+        document.querySelectorAll('.template-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const tpl = TEMPLATES[btn.dataset.template];
+                if (!tpl) return;
+                Object.assign(state, tpl);
+                syncAllUI();
+                renderQRCode();
+                showToast(`Applied "${btn.querySelector('p').textContent}" template!`);
+            });
+        });
+
+        // Downloads & Reset
+        downloadPngBtn.addEventListener('click', () => {
+            if (!state.currentQr) return;
+            const size = Math.max(128, Math.min(4096, Number(state.pngSize) || 1024));
+            const offCanvas = document.createElement('canvas');
+            offCanvas.width = size;
+            offCanvas.height = size;
+            const offCtx = offCanvas.getContext('2d');
+            renderQRToContext(offCtx, state.currentQr, size);
+
+            const a = document.createElement('a');
+            a.download = `qr-studio-${size}px.png`;
+            a.href = offCanvas.toDataURL('image/png');
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            showToast(`PNG downloaded (${size}×${size}px)!`);
+        });
+
+        downloadSvgBtn.addEventListener('click', () => {
+            if (!state.currentQr) return;
+            const blob = new Blob([buildSVGString()], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.download = 'qr-studio.svg';
+            a.href = url;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showToast('Vector SVG downloaded!');
+        });
+
+        resetDesignBtn.addEventListener('click', () => {
+            Object.assign(state, createDefaultDesignState());
+            syncAllUI();
+            renderQRCode();
+            showToast('Design reset to defaults.');
+        });
+
+        // Init
+        window.addEventListener('DOMContentLoaded', () => {
+            urlInput.value = DEFAULT_URL;
+            syncAllUI();
+            renderQRCode();
+        });
+    </script>
+</body>
+</html>
